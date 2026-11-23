@@ -73,9 +73,4 @@ def get_parametrization(vs, system):
 
     result = _parse_parametrization_output(msolve_out.stdout)
 
-    if result[0] != 0:
-        raise ACSVException(
-            "Issue with msolve parametrization - system does not have finitely many solutions"
-        )
-
     return result

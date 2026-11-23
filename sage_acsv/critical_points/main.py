@@ -172,10 +172,9 @@ def _find_contributing_points_combinatorial(
         pos_minimals_by_stratum[d] = []
 
         for system in systems:
-            if Ideal(system.generators).dimension() < 0:
-                continue
-
             P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
+            if P == -1:
+                continue
             Qt = Qs[-1]
             Qs = Qs[:-1]
 
@@ -496,10 +495,9 @@ def minimal_critical_points_combinatorial(
     pos_minimals = []
     for _, systems in critical_point_systems.items():
         for system in systems:
-            if Ideal(system.generators).dimension() < 0:
-                continue
-
             P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
+            if P == -1:
+                continue
             Qt = Qs[-1]
             Qs = Qs[:-1]
 
@@ -609,10 +607,9 @@ def critical_points(F, r=None, linear_form=None, whitney_strat=None):
     critical_points = []
     for _, systems in reversed(critical_point_systems.items()):
         for system in systems:
-            if Ideal(system.generators).dimension() < 0:
-                continue
-
             P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
+            if P == -1:
+                continue
 
             critical_points.extend(
                 solve_kronecker_system(

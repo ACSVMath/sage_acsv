@@ -62,16 +62,21 @@ def build_stratified_critical_point_systems(
             c = len(vs) - d
             M = matrix([[v * f.derivative(v) for v in vs] for f in id.gens()] + [r])
             # Create ideal of R containing extended critical point equations
-            cpid = id + Ideal(
-                M.minors(c + 1)
-                + r_polys +  [prod(vs) * lambda_ - 1]
-            )
+            cpid = id + Ideal(R, M.minors(c + 1) + r_polys)
 
             if problem.require_minimal:
                 cpid += Ideal([H.subs({v: v * t for v in vs})])
 
-            # Saturate cpid by lower dimension stratum, if d > 0
-            if d > 0:
+            if d == len(vs)-1:
+                # We can filter for smooth points without doing a saturation
+                cpid += Ideal(
+                    [prod(vs) * prod(H.derivative(v) for v in vs) * lambda_ - 1]
+                )
+            else:
+                cpid += Ideal([prod(vs) * lambda_ - 1])
+
+            if d > 0 and d < len(vs)-1:
+                # Saturate cpid by lower dimension stratum, if d > 0
                 cpid = compute_saturation(
                     cpid, whitney_strat[d - 1].change_ring(R)
                 )
