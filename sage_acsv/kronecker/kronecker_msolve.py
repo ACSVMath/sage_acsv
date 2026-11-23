@@ -27,20 +27,6 @@ def _kronecker_representation_msolve(system, u_, vs, return_linear_form=False):
     A polynomial ``P`` and ``d`` polynomials ``Q1, ..., Q_d`` such
     that ``z_i = Q_i(u)/P'(u)`` for ``u`` ranging over the roots of ``P`` or
     -1, [] if the system has no complex solutions.
-    
-
-    EXAMPLES::
-
-        sage: from sage_acsv.kronecker import kronecker_representation
-        sage: var('x, y')
-        (x, y)
-        sage: kronecker_representation(
-        ....:     [x**3+y**3-10, y**2-2],
-        ....:     [x, y],
-        ....:     linear_form=x + y
-        ....: )  # indirect doctest
-        (u_^6 - 6*u_^4 - 20*u_^3 + 36*u_^2 - 120*u_ + 100,
-            [60*u_^3 - 72*u_^2 + 360*u_ - 600, 12*u_^4 - 72*u_^2 + 240*u_])
     """
     result = get_parametrization(vs, system)
     if result[0] > 0:

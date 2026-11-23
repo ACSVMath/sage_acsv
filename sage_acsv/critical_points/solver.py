@@ -26,6 +26,7 @@ def solve_kronecker_system(
     A list of solutions to the system.
     """
     P, Qs = kronecker_representation
+    u_ = P.parent().gen()
     Pd = P.derivative()
 
     # Keep auxiliary direction coordinates until filtering, then return only
@@ -34,7 +35,7 @@ def solve_kronecker_system(
     for u in P.roots(QQbar, multiplicities=False):
         solutions.append(
             [
-                _collapse_zero_part(QQbar((q / Pd).subs(u_=u)))
+                _collapse_zero_part(QQbar(_subs(q, u_, u) / _subs(Pd, u_, u)))
                 for q in Qs
             ]
         )
@@ -79,11 +80,11 @@ def solve_and_filter_positive_minimal_solutions(
             Pt.roots(AA, multiplicities=False),
         )
     )
-    non_min = [[(q / Pd).subs(u_=u) for q in Qs] for u in rts_t_zo]
+    non_min = [[_subs(q, u_, u) / _subs(Pd, u_, u) for q in Qs] for u in rts_t_zo]
 
     # Filter the real roots for minimal points with positive coords
     pos_minimals = list(
-        [(q / Pd).subs(u_=u) for q in Qs]
+        [_subs(q, u_, u) / _subs(Pd, u_, u) for q in Qs]
         for u in one_minus_t.roots(AA, multiplicities=False)
     )
     pos_minimals = _filter_direction_solutions(

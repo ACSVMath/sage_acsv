@@ -456,7 +456,7 @@ def get_parametrization(vs, system):
     get_nemo()
     res = run_julia(
         f"using Nemo, RationalUnivariateRepresentation",
-        f"R, ({', '.join([str(v) for v in vs])}) = QQ{str([str(v) for v in vs])}",
+        f"R, ({', '.join([str(v) for v in vs])}) = " + f"QQ[{', '.join('"'+str(v)+'"' for v in vs)}]",
         f"sys = {system}".replace("/", "//"),
         f"zdim_parameterization(sys, get_separating_element = true, verbose = false)"
     )

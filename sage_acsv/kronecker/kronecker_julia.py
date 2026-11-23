@@ -9,7 +9,30 @@ from sage_acsv.backends.julia import get_parametrization
 
 
 def _kronecker_representation_julia(system, u_, vs, return_linear_form=False):
-    rur, form = get_parametrization(vs, system)
+    r"""Computes the Kronecker Representation of a system of polynomials.
+
+    Internal wrapper for processing a julia kronecker representation output.
+
+    INPUT:
+
+    * ``system`` -- A system of polynomials in ``d`` variables
+    * ``u_`` -- Variable not contained in the variables in system
+    * ``vs`` -- Variables of the system
+    * ``return_linear_form`` -- (Optional) Whether or not to return the separating
+        linear form used by msolve.
+
+    OUTPUT:
+
+    A polynomial ``P`` and ``d`` polynomials ``Q1, ..., Q_d`` such
+    that ``z_i = Q_i(u)/P'(u)`` for ``u`` ranging over the roots of ``P`` or
+    -1, [] if the system has no complex solutions.
+    """
+
+    try:
+        rur, form = get_parametrization(vs, system)
+    except Exception as e:
+        if str(e).startswith("System has no solutions"):
+            return -1, []
 
     R = PolynomialRing(QQ, u_)
     u_ = R(u_)
