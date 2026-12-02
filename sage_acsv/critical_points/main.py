@@ -1,3 +1,5 @@
+from enum import Enum
+
 from sage.rings.ideal import Ideal
 from sage.rings.integer_ring import ZZ
 from sage.rings.qqbar import QQbar
@@ -10,10 +12,12 @@ from sage_acsv.critical_points.filter import (
     _filter_positive_real_minimal_contributing_point,
 )
 from sage_acsv.critical_points.solver import (
-    solve_and_filter_positive_minimal_solutions,
-    solve_kronecker_system,
+    solve_logarithmic_critical_point_problem,
+    solve_smooth_critical_point_problem,
+    solve_stratified_critical_point_problem,
 )
 from sage_acsv.critical_points.systems import (
+    build_logarithmic_critical_point_system,
     build_smooth_critical_point_system,
     build_stratified_critical_point_systems,
 )
@@ -27,13 +31,13 @@ from sage_acsv.helpers.utils import (
     _process_linear_form_input,
     _process_whitney_stratification_input,
 )
-from sage_acsv.kronecker.kronecker_representation import _kronecker_representation
 
 def contributing_points_combinatorial(
     F,
     r=None,
     linear_form=None,
     whitney_strat=None,
+    strategy=None
 ):
     r"""Compute contributing points of a multivariate
     rational function `F=G/H` admitting a finite number of critical points.
@@ -53,6 +57,7 @@ def contributing_points_combinatorial(
       this stratification is correct. Should be a list of length `d`, where
       the `k`-th entry is a list of tuples of ideal generators representing
       a component of the `k`-dimensional stratum.
+    * ``strategy`` -- (Optional) 
 
     OUTPUT:
 
@@ -135,12 +140,11 @@ def _find_contributing_points_combinatorial(
     (
         expanded_R,
         vs,
-        (t, lambda_, u_),
+        (lambda_, u_),
         r,
         r_variable_values,
     ) = _prepare_expanded_polynomial_ring(variables, direction=r)
     H = expanded_R(H)
-    vsT = vs + list(r_variable_values.keys()) + [lambda_, t]
 
     # Add in min polys for the direction variables
     r_polys = [
@@ -155,42 +159,29 @@ def _find_contributing_points_combinatorial(
         variables=vs,
         direction=r,
         lambda_variable=lambda_,
-        t_variable=t,
         r_polynomials=r_polys,
         r_variable_values=r_variable_values
     )
 
-    critical_point_systems = build_stratified_critical_point_systems(
-        problem, whitney_strat
-    )
-
-    # Final minimal critical points with positive coordinates on each stratum
-    critical_points_by_stratum = {}
-    pos_minimals_by_stratum = {}
-    for d, systems in reversed(critical_point_systems.items()):
-        critical_points_by_stratum[d] = []
-        pos_minimals_by_stratum[d] = []
-
-        for system in systems:
-            P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
-            if P == -1:
-                continue
-            Qt = Qs[-1]
-            Qs = Qs[:-1]
-
-            P, Qs, pos_minimals = solve_and_filter_positive_minimal_solutions(
-                vs, r_variable_values, (P, Qs), Qt
-            )
-
-            pos_minimals_by_stratum[d].extend(
-                pos_minimals
-            )
-
-            critical_points_by_stratum[d].extend(
-                solve_kronecker_system(
-                    vs, r_variable_values, (P, Qs)
-                )
-            )
+    try:
+        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+        critical_points_by_stratum, pos_minimals_by_stratum = solve_logarithmic_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_system, 
+            syzygy_matrix, 
+            filter_by_stratum=True, 
+            filter_pos_minimal=True
+        )
+    except ACSVException:
+        critical_point_systems = build_stratified_critical_point_systems(
+            problem, whitney_strat
+        )
+        critical_points_by_stratum, pos_minimals_by_stratum = solve_stratified_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_systems,
+            filter_by_stratum=True,
+            filter_pos_minimal=True
+        )
 
     timer.checkpoint("Critical Points")
 
@@ -268,7 +259,7 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
 
-    # Find critical points in Kronecker Representation
+    # Find critical points
     timer.checkpoint()
     cps = critical_points(
         G/H, r, linear_form
@@ -338,43 +329,37 @@ def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_for
     (
         expanded_R,
         vs,
-        (t, lambda_, u_),
+        (lambda_, u_),
         r,
         r_variable_values,
     ) = _prepare_expanded_polynomial_ring(variables, direction=r)
 
     G, H = expanded_R(G), expanded_R(H)
-    vsT = vs + list(r_variable_values.keys()) + [lambda_, t]
 
     r_polys = [
         direction_value.minpoly().subs(direction_var)
         for direction_var, direction_value in r_variable_values.items()
     ]
 
+    problem = CriticalPointProblem(
+        require_minimal=True,
+        require_contributing=True,
+        H_polynomial=H,
+        variables=vs,
+        lambda_variable=lambda_,
+        direction=r,
+        r_polynomials=r_polys,
+        r_variable_values=r_variable_values
+    )
     # Create the critical point equations system
     system = build_smooth_critical_point_system(
-        CriticalPointProblem(
-            require_minimal=True,
-            require_contributing=True,
-            H_polynomial=H,
-            variables=vs,
-            lambda_variable=lambda_,
-            direction=r,
-            t_variable=t,
-            r_polynomials=r_polys,
-            r_variable_values=r_variable_values
-        )
+        problem
     )
 
-    # Compute the Kronecker representation of our system
-    timer.checkpoint()
-    P, Qs = _kronecker_representation(system, u_, vsT, linear_form)
-    Qt = Qs[-1]
-    Qs = Qs[:-1]
-    timer.checkpoint("Kronecker")
-
-    P, Qs, pos_minimals = solve_and_filter_positive_minimal_solutions(
-        vs, r_variable_values, (P, Qs), Qt
+    critical_points, pos_minimals = solve_smooth_critical_point_problem(
+        problem, u_, linear_form,
+        system,
+        filter_pos_minimal=True
     )
 
     # Verify necessary assumptions
@@ -384,10 +369,6 @@ def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_for
         raise ACSVException(
             f"More than one minimal point with positive real coordinates found: {pos_minimals}"
         )
-
-    critical_points = solve_kronecker_system(
-        vs, r_variable_values, (P, Qs)
-    )
 
     minimal_points = _filter_minimal_points(
         critical_points, pos_minimals
@@ -462,12 +443,11 @@ def minimal_critical_points_combinatorial(
     (
         expanded_R,
         vs,
-        (t, lambda_, u_),
+        (lambda_, u_),
         r,
         r_variable_values,
     ) = _prepare_expanded_polynomial_ring(variables, direction=r)
     H = expanded_R(H)
-    vsT = vs + list(r_variable_values.keys()) + [lambda_, t]
 
     # Add in min polys for the direction variables
     r_polys = [
@@ -482,36 +462,29 @@ def minimal_critical_points_combinatorial(
         variables=vs,
         direction=r,
         lambda_variable=lambda_,
-        t_variable=t,
         r_polynomials=r_polys,
         r_variable_values=r_variable_values
     )
 
-    critical_point_systems = build_stratified_critical_point_systems(
-        problem, whitney_strat
-    )
-
-    critical_points = []
-    pos_minimals = []
-    for _, systems in critical_point_systems.items():
-        for system in systems:
-            P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
-            if P == -1:
-                continue
-            Qt = Qs[-1]
-            Qs = Qs[:-1]
-
-            P, Qs, new_pos_minimals = solve_and_filter_positive_minimal_solutions(
-                vs, r_variable_values, (P, Qs), Qt
-            )
-
-            pos_minimals.extend(new_pos_minimals)
-
-            critical_points.extend(
-                solve_kronecker_system(
-                    vs, r_variable_values, (P, Qs)
-                )
-            )
+    try:
+        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+        critical_points, pos_minimals = solve_logarithmic_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_system, 
+            syzygy_matrix, 
+            filter_by_stratum=False, 
+            filter_pos_minimal=True
+        )
+    except ACSVException:
+        critical_point_systems = build_stratified_critical_point_systems(
+            problem, whitney_strat
+        )
+        critical_points, pos_minimals = solve_stratified_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_systems,
+            filter_by_stratum=False,
+            filter_pos_minimal=True
+        )
 
     if not pos_minimals:
         raise ACSVException("No critical points found.")
@@ -577,10 +550,8 @@ def critical_points(F, r=None, linear_form=None, whitney_strat=None):
         (lambda_, u_),
         r,
         r_variable_values,
-    ) = _prepare_expanded_polynomial_ring(variables, direction=r, include_t=False)
+    ) = _prepare_expanded_polynomial_ring(variables, direction=r)
     H = expanded_R(H)
-
-    vsT = vs + list(r_variable_values.keys()) + [lambda_]
 
     # Add in min polys for the direction variables
     r_polys = [
@@ -599,22 +570,24 @@ def critical_points(F, r=None, linear_form=None, whitney_strat=None):
         r_variable_values=r_variable_values
     )
 
-    critical_point_systems = build_stratified_critical_point_systems(
-        problem, whitney_strat
-    )
-
-    # Final minimal critical points with positive coordinates on each stratum
-    critical_points = []
-    for _, systems in reversed(critical_point_systems.items()):
-        for system in systems:
-            P, Qs = _kronecker_representation(system.generators, u_, vsT, linear_form)
-            if P == -1:
-                continue
-
-            critical_points.extend(
-                solve_kronecker_system(
-                    vs, r_variable_values, (P, Qs)
-                )
-            )
+    try:
+        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+        critical_points = solve_logarithmic_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_system, 
+            syzygy_matrix, 
+            filter_by_stratum=False, 
+            filter_pos_minimal=False
+        )
+    except ACSVException:
+        critical_point_systems = build_stratified_critical_point_systems(
+            problem, whitney_strat
+        )
+        critical_points = solve_stratified_critical_point_problem(
+            problem, u_, linear_form,
+            critical_point_systems,
+            filter_by_stratum=False,
+            filter_pos_minimal=False
+        )
 
     return critical_points

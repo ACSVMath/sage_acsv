@@ -33,6 +33,7 @@ def _kronecker_representation_julia(system, u_, vs, return_linear_form=False):
     except Exception as e:
         if str(e).startswith("System has no solutions"):
             return -1, []
+        raise
 
     R = PolynomialRing(QQ, u_)
     u_ = R(u_)

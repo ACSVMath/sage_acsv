@@ -9,3 +9,4 @@ Kronecker Representations
    kronecker/representation
    kronecker/sage
    kronecker/msolve
+   kronecker/components

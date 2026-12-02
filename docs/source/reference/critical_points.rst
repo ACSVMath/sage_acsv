@@ -9,5 +9,6 @@ Critical Points
    critical_points/main
    critical_points/systems
    critical_points/solver
+   critical_points/minimality
    critical_points/filter
    critical_points/data

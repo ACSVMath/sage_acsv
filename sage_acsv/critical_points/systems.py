@@ -9,13 +9,55 @@ from sage_acsv.helpers import (
     ACSVException,
 )
 from sage_acsv.debug import Timer
+from sage_acsv.stratification.logarithmic_stratification import logarithmic_syzygys
 from sage_acsv.whitney import whitney_stratification
 from sage_acsv.groebner.functions import compute_primary_decomposition, compute_saturation
+
+def build_logarithmic_critical_point_system(
+    problem:CriticalPointProblem
+):
+    r"""Build one critical point system for all logarithmic strata of `V(H)`.
+    The square-free part of `H` is used so that the system stays radical.
+
+    INPUT:
+
+    * ``problem`` -- A ``CriticalPointProblem`` object.
+
+    OUTPUT:
+
+    The matrix of logarithmic vector fields and a list of polynomials in the
+    variables, the direction variables and ``problem.lambda_variable``.
+    """
+    H = problem.H_polynomial
+    vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
+    r_polys = problem.r_polynomials
+    R = vs[0].parent()
+    d = len(vs)
+
+    H = prod(f for f, _ in H.factor())
+    m = prod(vs)
+    b = [r[i] * prod([vs[j] for j in range(d) if j != i]) for i in range(d)]
+    # Passing the number of variables keeps the ring multivariate for d = 1,
+    # which the Singular syzygy computation requires.
+    pure_H = PolynomialRing(QQ, vs, d)
+    A = logarithmic_syzygys(Ideal(pure_H(H))).change_ring(R)
+
+    system = [
+        H, m*lambda_ - 1
+    ] + [
+        sum(row[i] * b[i] for i in range(d))
+        for row in A
+    ] + r_polys
+
+    # A contraction can vanish identically. msolve reports a system that
+    # contains the zero polynomial as positive-dimensional.
+    return A, [f for f in system if f != 0]
+
 
 def build_stratified_critical_point_systems(
     problem: CriticalPointProblem, whitney_strat=None
 ) -> dict[int, list[CriticalPointSystem]]:
-    r"""Builds all the critical point systems necessary to a particular instance of a
+    r"""Builds critical point systems for each smooth strata of `V(H)`.
     ``CriticalPointProblem``.
 
     INPUT:
@@ -34,11 +76,8 @@ def build_stratified_critical_point_systems(
 
     timer = Timer()
 
-    if problem.require_minimal and problem.t_variable is None:
-        raise ACSVException("Auxiliary t variable must be provided for minimality checking.")
-
     H = problem.H_polynomial
-    vs, r, t, lambda_ = problem.variables, problem.direction, problem.t_variable, problem.lambda_variable
+    vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
     r_polys = problem.r_polynomials
     R = vs[0].parent()
 
@@ -63,9 +102,6 @@ def build_stratified_critical_point_systems(
             M = matrix([[v * f.derivative(v) for v in vs] for f in id.gens()] + [r])
             # Create ideal of R containing extended critical point equations
             cpid = id + Ideal(R, M.minors(c + 1) + r_polys)
-
-            if problem.require_minimal:
-                cpid += Ideal([H.subs({v: v * t for v in vs})])
 
             if d == len(vs)-1:
                 # We can filter for smooth points without doing a saturation
@@ -100,16 +136,13 @@ def build_smooth_critical_point_system(
         problem: CriticalPointProblem
 ) -> list[object]:
     H = problem.H_polynomial
-    vs, r, t, lambda_ = problem.variables, problem.direction, problem.t_variable, problem.lambda_variable
+    vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
     r_polys = problem.r_polynomials
-    R = vs[0].parent()
 
-    vsH = H.variables()
-    system = [
+    system = [H] + [
         H_var * H.derivative(H_var) - r_var * lambda_
-        for H_var, r_var in zip(H.variables(), r)
+        for H_var, r_var in zip(vs, r)
     ]
-    system.extend([H, H.subs({z: z * t for z in vsH})])
     system.extend(r_polys)
 
     return system

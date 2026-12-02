@@ -100,7 +100,7 @@ Here is the asymptotic growth of the Delannoy numbers:
 
     sage: F8 = 1/(1 - x^7)
     sage: diagonal_asymptotics_combinatorial(F8)
-    1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
+    1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175582?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175582?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
 
 This example is for a generating function whose singularities have
 very close moduli:
@@ -450,7 +450,6 @@ def diagonal_asymptotics_combinatorial(
         sage: from sage_acsv import ACSVSettings
         sage: ACSVSettings.set_logging_level(logging.INFO)
         sage: diagonal_asymptotics_combinatorial(1/(1 - x - y))
-        INFO:sage_acsv:... Executed Kronecker in ... seconds.
         INFO:sage_acsv:... Executed Minimal Points in ... seconds.
         INFO:sage_acsv:... Executed Final Asymptotics in ... seconds.
         1/sqrt(pi)*4^n*n^(-1/2) + O(4^n*n^(-3/2))

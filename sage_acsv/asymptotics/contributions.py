@@ -411,10 +411,9 @@ def _compute_asymptotics_at_points_transverse(
         except (ValueError, TypeError):
             pass
 
-        if constant * expansion != 0:
-            terms.append(
-                Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
-            )
+        terms.append(
+            Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
+        )
 
     timer.checkpoint("Final Asymptotics")
 
@@ -579,10 +578,9 @@ def _compute_asymptotics_at_points_smooth(
         except (ValueError, TypeError):
             pass
 
-        if constant * expansion != 0:
-            terms.append(
-                Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
-            )
+        terms.append(
+            Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
+        )
 
     timer.checkpoint("Final Asymptotics")
 
@@ -616,7 +614,7 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
             result = sum([a**n * b * c * d for (a, b, c, d) in result])
 
     elif output_format == ACSVSettings.Output.TERMS:
-        result = terms
+        result = [term for term in terms]
 
     elif output_format == ACSVSettings.Output.ASYMPTOTIC:
         AR = AsymptoticRing("QQbar^n * n^QQ", QQbar)
