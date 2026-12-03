@@ -26,8 +26,8 @@ field.
     ``ANRoot`` and  ``ANExtensionElement``, which Sage documents as private. They 
     mirror what ``QQbar`` itself produces when it exactifies a number, but due to 
     Sage's algebraic number lazy evaluation, the first exact operation on it,
-    such as a zero test, causes a cascading simplification which can hang the program. On the 
-    degree-53 factor of the photon quintic that zero test took 70 s instead of 80 ms.
+    such as a zero test, causes a cascading simplification which can hang the program. 
+    On one particular degree-53 example that zero test took 70 s instead of 80 ms.
 """
 from itertools import combinations
 
@@ -76,7 +76,7 @@ class KroneckerComponent:
         sage: [c.points() for c in components]
         [[[1, 2]], [[-1.414213562373095?, 3], [1.414213562373095?, 3]]]
         sage: c = components[1]
-        sage: c.coordinate(x), c.coordinate("y")
+        sage: c.rational_coordinate(x), c.rational_coordinate("y")
         (a, 3)
         sage: c.evaluate(x^2 - y)  # x^2 - y = -1 on this component
         -1
@@ -93,7 +93,7 @@ class KroneckerComponent:
         self._derivative = self._K(Pd)
         if self._derivative == 0:
             raise ValueError("The parametrizing polynomial is not square-free.")
-        self._numerators = {
+        self._Qs = {
             name: self._K(q) for name, q in zip(self.variable_names, Qs)
         }
         self._powers = {}
@@ -110,18 +110,12 @@ class KroneckerComponent:
         return self.f.degree()
 
     def quotient_ring(self):
-        r"""Return the field `K = \QQ[u]/(f)` as a quotient ring.
-
-        Its elements are polynomials in `u` reduced modulo `f`. Arithmetic is
-        exact, and the polynomial of an element is available with ``lift``.
-        This is cheaper than an absolute number field for the large factors
-        seen in practice.
-        """
+        r"""Return the field `K = \QQ[u]/(f)` as a quotient ring."""
         return self._K
 
     def _name(self, variable):
         name = str(variable)
-        if name not in self._numerators:
+        if name not in self._Qs:
             raise ValueError(f"{variable} is not a variable of this component.")
         return name
 
@@ -130,7 +124,7 @@ class KroneckerComponent:
             return self.variable_names
         return [self._name(v) for v in variables]
 
-    def coordinate(self, variable):
+    def rational_coordinate(self, variable):
         r"""Return the coordinate `Q_i/P'` of ``variable`` as an element of
         :meth:`quotient_ring`.
 
@@ -141,21 +135,21 @@ class KroneckerComponent:
             sage: U.<u> = QQ[]
             sage: P = u^2 - 2
             sage: [c] = split_kronecker_representation(P, [u*P.derivative(), 3*P.derivative()], [x, y])
-            sage: c.coordinate(x), c.coordinate("y")
+            sage: c.rational_coordinate(x), c.rational_coordinate("y")
             (a, 3)
         """
         name = self._name(variable)
         if name not in self._coordinates:
             if self._inverse_derivative is None:
-                self._inverse_derivative = ~self._derivative
-            self._coordinates[name] = self._numerators[name] * self._inverse_derivative
+                self._inverse_derivative = self._derivative.inverse()
+            self._coordinates[name] = self._Qs[name] * self._inverse_derivative
         return self._coordinates[name]
 
     def _power(self, name, k):
         r"""Return `Q^k` for the numerator `Q` of ``name``, or `P'^k` if
         ``name`` is ``None``, as an element of :meth:`quotient_ring`."""
         powers = self._powers.setdefault(name, [self._K.one()])
-        base = self._derivative if name is None else self._numerators[name]
+        base = self._derivative if name is None else self._Qs[name]
         while len(powers) <= k:
             powers.append(powers[-1] * base)
         return powers[k]
@@ -166,8 +160,7 @@ class KroneckerComponent:
 
         The result is zero exactly when ``expression`` vanishes on the
         component. It is computed from `Q_i` and `P'`, whose coefficients are
-        much smaller than those of the coordinates `Q_i/P'` (on the degree-53
-        factor of the photon quintic, about 1.3k bits against 20k bits).
+        much smaller than those of the coordinates `Q_i/P'`.
         """
         names = [str(g) for g in expression.parent().gens()]
         total = self._K.zero()
@@ -197,16 +190,16 @@ class KroneckerComponent:
         target = self._K if scale is None else scale.parent()
         if expression in QQ:
             return target(QQ(expression))
-        present = {self._name(v) for v in expression.variables()}
+        expression_variable_names = {self._name(v) for v in expression.variables()}
         values = []
         for v in expression.parent().gens():
             name = str(v)
-            if name not in present:
+            if name not in expression_variable_names:
                 values.append(0)
             elif scale is None:
-                values.append(self.coordinate(name))
+                values.append(self.rational_coordinate(name))
             else:
-                values.append(scale * self.coordinate(name))
+                values.append(scale * self.rational_coordinate(name))
         return target(expression(*values))
 
     def roots(self):
@@ -250,7 +243,7 @@ class KroneckerComponent:
             return RealIntervalField(prec)
         return ComplexIntervalField(prec)
 
-    def interval(self, value, index, bits=53):
+    def interval_at_root(self, value, index, bits=53):
         r"""Return an interval containing ``value`` at the root with index
         ``index``.
 
@@ -276,9 +269,9 @@ class KroneckerComponent:
             sage: U.<u> = QQ[]
             sage: P = u^3 - 2
             sage: [c] = split_kronecker_representation(P, [u*P.derivative()], [x])
-            sage: c.interval(c.coordinate(x)^2, 0, bits=20)  # 2^(2/3)
+            sage: c.interval_at_root(c.rational_coordinate(x)^2, 0, bits=20)  # 2^(2/3)
             1.58741?
-            sage: c.interval(c.coordinate(x), 1, bits=20)
+            sage: c.interval_at_root(c.rational_coordinate(x), 1, bits=20)
             -0.629961? - 1.09113?*I
         """
         value = self._K(value).lift()
@@ -311,7 +304,7 @@ class KroneckerComponent:
         """
         if not self._is_real(index):
             raise ValueError(f"The root with index {index} is not real.")
-        return self.interval(value, index, bits=2).unique_sign()
+        return self.interval_at_root(value, index, bits=2).unique_sign()
 
     def coordinate_interval(self, variable, index, bits=53):
         r"""Return an interval containing the coordinate ``variable`` at the
@@ -321,8 +314,8 @@ class KroneckerComponent:
         precision than evaluating the coordinate in :meth:`quotient_ring`.
         """
         name = self._name(variable)
-        numerator = self.interval(self._numerators[name], index, bits + 2)
-        denominator = self.interval(self._derivative, index, bits + 2)
+        numerator = self.interval_at_root(self._Qs[name], index, bits + 2)
+        denominator = self.interval_at_root(self._derivative, index, bits + 2)
         return self._interval_field(index, bits)(numerator / denominator)
 
     def coordinate_signs(self, index, variables=None):
@@ -336,7 +329,7 @@ class KroneckerComponent:
         """
         denominator_sign = self.sign(self._derivative, index)
         return [
-            self.sign(self._numerators[name], index) * denominator_sign
+            self.sign(self._Qs[name], index) * denominator_sign
             for name in self._names(variables)
         ]
 
@@ -373,12 +366,12 @@ class KroneckerComponent:
         r"""Return the coordinate of ``name`` in the field of :meth:`_number_field`."""
         if name not in self._field_coordinates:
             field, scale = self._number_field()
-            self._field_coordinates[name] = self.coordinate(name).lift()(field.gen() / scale)
+            self._field_coordinates[name] = self.rational_coordinate(name).lift()(field.gen() / scale)
         return self._field_coordinates[name]
 
     def point(self, index, variables=None):
         r"""Return exact algebraic coordinates of the solution at the root with
-        index ``index``.
+        index ``index``. Coordinates at a real root are exactly real.
 
         INPUT:
 
@@ -387,23 +380,21 @@ class KroneckerComponent:
 
         OUTPUT:
 
-        A list of elements of ``QQbar``. Coordinates at a real root are exactly
-        real.
+        A list of elements of ``QQbar``.
         """
         point = []
         for name in self._names(variables):
-            value = self.coordinate(name).lift()
+            value = self.rational_coordinate(name).lift()
             if value.degree() <= 0:
                 point.append(QQbar(value[0]))
                 continue
             number = AlgebraicNumber(
                 ANExtensionElement(self._generator(index), self._field_coordinate(name))
             )
-            # The number field element has large coefficients, so its default
-            # enclosure is too wide to print legibly. Refining it in QQbar
-            # (``interval_diameter``) added about 2 s to the critical points
-            # of the photon quintic. Intersecting it with the cheap enclosure
-            # of Q_i/P' is safe, because both contain the same number.
+            # The default enclosure of a number field element may be too wide to print legibly.
+            # Refining it in QQbar (``interval_diameter``) works but still takes a couple seconds. 
+            # Intersecting it with the cheap enclosure of Q_i/P' manually is safe, because both 
+            # contain the same number.
             enclosure = number._value
             number._value = enclosure.intersection(enclosure.parent()(
                 self.coordinate_interval(name, index, enclosure.prec())
@@ -463,9 +454,7 @@ class KroneckerComponent:
         largest minor that is nonzero in :meth:`quotient_ring`. The entries
         are scaled by a common power of `P'`, which keeps the rank and the
         coefficients small (see :meth:`_scaled_value`). The minors use
-        division-free determinants, because Gaussian elimination in `K` makes
-        the coefficients grow: on the degree-53 factor of the photon quintic,
-        a `3 \times 3` rank took 34 s that way instead of 0.02 s.
+        division-free determinants.
 
         INPUT:
 

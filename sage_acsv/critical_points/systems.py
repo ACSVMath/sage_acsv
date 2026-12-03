@@ -58,7 +58,6 @@ def build_stratified_critical_point_systems(
     problem: CriticalPointProblem, whitney_strat=None
 ) -> dict[int, list[CriticalPointSystem]]:
     r"""Builds critical point systems for each smooth strata of `V(H)`.
-    ``CriticalPointProblem``.
 
     INPUT:
 
@@ -135,6 +134,16 @@ def build_stratified_critical_point_systems(
 def build_smooth_critical_point_system(
         problem: CriticalPointProblem
 ) -> list[object]:
+    r"""Builds a suingle critical point system for smooth `V(H)`.
+
+    INPUT:
+
+    * ``problem`` -- A ``CriticalPointProblem`` object.
+
+    OUTPUT:
+
+    A list of polynomials representing the critical point system.
+    """
     H = problem.H_polynomial
     vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
     r_polys = problem.r_polynomials

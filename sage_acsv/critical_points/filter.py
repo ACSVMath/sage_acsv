@@ -9,30 +9,6 @@ from sage_acsv.helpers import (
 )
 from sage_acsv.helpers.factorization import compute_transverse_factorization_at_point
 
-def _filter_direction_solutions(solutions, r_variable_values, start_index):
-    r"""Filters critical point solutions for ones whose `r` values match the original
-    parameters given.
-
-    The function is assumed to have a combinatorial expansion.
-
-    INPUT:
-
-    * ``solutions`` -- A list of lists (coordinates), with the solutions for `r`
-        variables appearing contiguously.
-    * ``r_variable_values`` -- A list representing the original `r` value given.
-    * ``start_index`` -- The coordinate index where solutions of `r` begin.
-
-    OUTPUT:
-
-    A filtered sub-list of ``solutions``.
-    """
-    return [
-        sol for sol in solutions if
-        all(
-            rsol == r for rsol, r in zip(sol[start_index: ], list(r_variable_values.values()))
-        )
-    ]
-
 def _filter_positive_real_minimal_contributing_point(solutions_by_dimension, H, vs, r):
     r"""Filters critical point solutions for a unique real positive minimal contributing point.
 

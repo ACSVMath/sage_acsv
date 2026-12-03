@@ -37,9 +37,7 @@ def solve_logarithmic_critical_point_problem(
     representation (see :mod:`sage_acsv.kronecker.components`). The stratum
     dimension of a solution is the rank of ``syzygy_matrix`` there, and
     minimality of a solution with positive coordinates is decided with the
-    positive-ray test of :mod:`sage_acsv.critical_points.minimality`. Both
-    are computed exactly, once per factor or per real root, without
-    exactifying algebraic numbers.
+    positive-ray test of :mod:`sage_acsv.critical_points.minimality`.
 
     INPUT:
 
@@ -139,6 +137,33 @@ def solve_stratified_critical_point_problem(
     filter_by_stratum=False,
     filter_pos_minimal=False
 ):
+    r"""Solve the systems built by
+    :func:`~sage_acsv.critical_points.systems.build_stratified_critical_point_systems`.
+
+    The solutions are processed per irreducible factor of the Kronecker
+    representation (see :mod:`sage_acsv.kronecker.components`). A separate system
+    is processed per stratum and minimality of a solution with positive coordinates is decided 
+    with the positive-ray test of :mod:`sage_acsv.critical_points.minimality`.
+
+    INPUT:
+
+    * ``problem`` -- A ``CriticalPointProblem`` object.
+    * ``u_`` -- The variable of the Kronecker representation.
+    * ``linear_form`` -- (Optional) A separating linear form, or ``None``.
+    * ``critical_point_system`` -- The polynomial system, in the variables of
+        ``problem``, the direction variables, and the inverse-product variable
+        ``problem.lambda_variable``.
+    * ``filter_by_stratum`` -- (Optional) Whether to group the points by the
+        dimension of their stratum.
+    * ``filter_pos_minimal`` -- (Optional) Whether to also return the minimal
+        critical points with positive coordinates.
+
+    OUTPUT:
+
+    The critical points, as a list or, if ``filter_by_stratum`` is set, as a
+    dictionary mapping a stratum dimension to a list. If ``filter_pos_minimal``
+    is set, the minimal positive critical points follow in the same format.
+    """
     vs = list(problem.variables)
     d = len(vs)
     lambda_ = problem.lambda_variable
@@ -211,6 +236,30 @@ def solve_smooth_critical_point_problem(
     critical_point_system,
     filter_pos_minimal=False
 ):
+    r"""Solve the system built by
+    :func:`~sage_acsv.critical_points.systems.build_smooth_critical_point_system`.
+
+    The solutions are processed per irreducible factor of the Kronecker
+    representation (see :mod:`sage_acsv.kronecker.components`). A separate system
+    is processed per stratum and minimality of a solution with positive coordinates is decided 
+    with the positive-ray test of :mod:`sage_acsv.critical_points.minimality`.
+
+    INPUT:
+
+    * ``problem`` -- A ``CriticalPointProblem`` object.
+    * ``u_`` -- The variable of the Kronecker representation.
+    * ``linear_form`` -- (Optional) A separating linear form, or ``None``.
+    * ``critical_point_system`` -- The polynomial system, in the variables of
+        ``problem``, the direction variables, and the inverse-product variable
+        ``problem.lambda_variable``.
+    * ``filter_pos_minimal`` -- (Optional) Whether to also return the minimal
+        critical points with positive coordinates.
+
+    OUTPUT:
+
+    The critical points as a list. If ``filter_pos_minimal``
+    is set, the minimal positive critical points follow in the same format.
+    """
     vs = list(problem.variables)
     d = len(vs)
     lambda_ = problem.lambda_variable

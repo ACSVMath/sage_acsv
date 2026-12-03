@@ -110,7 +110,7 @@ def _has_certified_root(component: KroneckerComponent, g, index, bits=64):
     ``False`` if no proof is found."""
     field = RealField(bits)
     approximation = PolynomialRing(field, "t")(
-        [component.interval(c, index, bits).center() for c in g]
+        [component.interval_at_root(c, index, bits).center() for c in g]
     )
     delta = QQ(2) ** (-(bits // 2))
     for r in approximation.roots(field, multiplicities=False):

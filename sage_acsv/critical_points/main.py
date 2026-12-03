@@ -1,6 +1,4 @@
-from enum import Enum
 
-from sage.rings.ideal import Ideal
 from sage.rings.integer_ring import ZZ
 from sage.rings.qqbar import QQbar
 

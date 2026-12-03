@@ -454,9 +454,10 @@ def run_julia(*args):
 def get_parametrization(vs, system):
     get_rur()
     get_nemo()
+    quotes = '"'
     res = run_julia(
         f"using Nemo, RationalUnivariateRepresentation",
-        f"R, ({', '.join([str(v) for v in vs])}) = QQ[{', '.join('\"'+str(v)+'\"' for v in vs)}]",
+        f"R, ({', '.join([str(v) for v in vs])}) = QQ[{', '.join(quotes+str(v)+quotes for v in vs)}]",
         f"sys = {system}".replace("/", "//"),
         f"zdim_parameterization(sys, get_separating_element = true, verbose = false)"
     )

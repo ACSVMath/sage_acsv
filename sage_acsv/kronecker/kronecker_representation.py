@@ -27,8 +27,8 @@ def _kronecker_representation(system, u_, vs, linear_form=None, return_linear_fo
 
     OUTPUT:
 
-    A polynomial ``P`` and ``d`` polynomials ``Q1, ..., Q_d`` such that
-    ``z_i = Q_i(u)/P'(u)`` for ``u`` ranging over the roots of ``P`` or
+    A polynomial `P` and `d` polynomials `Q1, \ldots, Q_d` such that
+    `z_i = Q_i(u)/P'(u)` for `u` ranging over the roots of ``P`` or
     -1, [] if the system has no complex solutions.
     """
     if ACSVSettings.get_default_kronecker_backend() == ACSVSettings.Kronecker.MSOLVE:
