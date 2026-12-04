@@ -265,8 +265,10 @@ def transverse_leading_normalization(Hs, vs, r, cp):
     return prod(-tau for tau in taus) * Gamma.determinant().abs()
 
 
-def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
-    r"""Determines if a minimal critical point ``pt`` such that the singular
+def is_contributing(
+    vs, pt, r, factors, c, allow_boundary=False, orient_by_origin=False
+) -> bool:
+    r"""Determines if a critical point ``pt`` such that the singular
     variety has transverse square-free factorization
     is contributing; that is, whether `r` is in the interior
     of the scaled log-normal cone of ``factors`` at ``pt``
@@ -280,6 +282,15 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
     * ``c`` -- The co-dimension of the intersection of factors
     * ``allow_boundary`` -- Whether or not to allow 'non-generic' directions, where the critical
       point lies on the boundary of the normal cone.
+    * ``orient_by_origin`` -- (Optional) Determine how to orient the log-normal of each factor.
+      If ``False`` (the default), each log-normal is scaled so that its first nonzero
+      coordinate is `1`. This is the outward orientation when ``pt`` is minimal, because
+      then all coordinates of a log-normal have the same sign. If ``True``, the log-normal
+      is `-\nabla_{\log} f(pt) / f(0)`, the lognormal vector of the hyperplane
+      `f/f(0) = 1 - b \cdot z` in the sense of Baryshnikov, Melczer and Pemantle. This
+      orientation does not depend on the variable order or on rescaling the factors,
+      and it is needed for points that are not minimal, such as the contributing points
+      of non-combinatorial hyperplane arrangements.
 
     OUTPUT:
 
@@ -294,6 +305,22 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
         sage: is_contributing([x, y], [1, 1], [1, 1], [1-(2*x+y)/3,1-(3*x+y)/4], 2)
         False
 
+    The lines `1 - x/3 - 2y/3` and `1 - 2x/3 + y/3` meet at the non-minimal point
+    `(9/5, 3/5)`, where `(1, 1) = 7/3 \cdot (3/5, 2/5) - 1/3 \cdot (6/5, -1/5)` in terms
+    of their lognormal vectors. The negative weight means the point does not contribute.
+    Scaling each log-normal by its first coordinate instead makes the answer depend on
+    the variable order::
+
+        sage: Hs = [1 - x/3 - 2*y/3, 1 - 2*x/3 + y/3]
+        sage: is_contributing([x, y], [9/5, 3/5], [1, 1], Hs, 2, orient_by_origin=True)
+        False
+        sage: is_contributing([y, x], [3/5, 9/5], [1, 1], Hs, 2, orient_by_origin=True)
+        False
+        sage: is_contributing([x, y], [9/5, 3/5], [1, 1], Hs, 2)
+        False
+        sage: is_contributing([y, x], [3/5, 9/5], [1, 1], Hs, 2)
+        True
+
     """
     critical_subs = {v: point for v, point in zip(vs, pt)}
     # Compute irreducible components of H that contain the point
@@ -304,31 +331,54 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
                 f"Critical point {pt} lies in non-smooth part of component {f}"
             )
 
-    vkjs = []
-    for f in vanishing_factors:
-        for v in vs:
-            if f.derivative(v).subs(critical_subs) != 0:
-                vkjs.append(v)
-                break
-        else:
-            # In theory this shouldn't ever happen, now that we check the condition before
-            raise ACSVException(
-                f"All partials of component {vanishing_factors} vanish at point {pt}"
-            )
-
-    normals = matrix(
-        list(
-            [
-                AA(
-                    f.derivative(v).subs(critical_subs)
-                    * critical_subs[v]
-                    / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
+    # For non-minimal points, naive normalization can lead to a change in orientation. We determine
+    # orientation prior to any normalization.
+    if orient_by_origin:
+        origin = {v: 0 for v in vs}
+        normal_rows = []
+        for f in vanishing_factors:
+            f_at_origin = f.subs(origin)
+            if f_at_origin == 0:
+                raise ACSVException(
+                    f"Cannot orient the log-normal of {f}, which vanishes at the origin."
                 )
-                for v in vs
-            ]
-            for vkj, f in zip(vkjs, vanishing_factors)
+            normal_rows.append(
+                [
+                    AA(
+                        -critical_subs[v]
+                        * f.derivative(v).subs(critical_subs)
+                        / f_at_origin
+                    )
+                    for v in vs
+                ]
+            )
+        normals = matrix(normal_rows)
+    else:
+        vkjs = []
+        for f in vanishing_factors:
+            for v in vs:
+                if f.derivative(v).subs(critical_subs) != 0:
+                    vkjs.append(v)
+                    break
+            else:
+                # In theory this shouldn't ever happen, now that we check the condition before
+                raise ACSVException(
+                    f"All partials of component {vanishing_factors} vanish at point {pt}"
+                )
+
+        normals = matrix(
+            list(
+                [
+                    AA(
+                        f.derivative(v).subs(critical_subs)
+                        * critical_subs[v]
+                        / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
+                    )
+                    for v in vs
+                ]
+                for vkj, f in zip(vkjs, vanishing_factors)
+            )
         )
-    )
 
     polytope = Polyhedron(rays=normals)
     if r not in polytope:

@@ -6,6 +6,7 @@ class LocalPointStrategy(Enum):
     SMOOTH = "smooth"
     TRANSVERSE_SIMPLE = "transverse_simple"
     HYPERPLANE_COMPLETE = "hyperplane_complete"
+    COMPLETE_INTERSECTION = "complete_intersection"
     TRANSVERSE_HIGHER_ORDER = "transverse_higher_order"
 
 @dataclass(frozen=True)

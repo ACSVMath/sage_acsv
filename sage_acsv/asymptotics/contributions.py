@@ -13,6 +13,7 @@ from sage.symbolic.ring import SR
 from .data import ClassifiedPoint, LocalPointStrategy
 from .point_contributions import (
     _compute_contribution_of_complete_hyperplane_point,
+    _compute_contribution_of_complete_intersection_point,
     _compute_contribution_of_high_order_transverse_point,
     _compute_contribution_of_simple_transverse_point,
     _compute_contribution_of_smooth_point,
@@ -338,6 +339,12 @@ def _compute_asymptotics_at_points_transverse(
             local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
         elif s == d and all(f.degree() == 1 for f in factors):
             local_strategy = LocalPointStrategy.HYPERPLANE_COMPLETE
+        elif s == d and unit * prod(
+            f**m for f, m in zip(factors, multiplicities)
+        ) == H:
+            # Exact polynomial factors (not truncated local series), so the local
+            # residue can be computed exactly.
+            local_strategy = LocalPointStrategy.COMPLETE_INTERSECTION
         else:
             local_strategy = LocalPointStrategy.TRANSVERSE_HIGHER_ORDER
 
@@ -371,6 +378,7 @@ def _compute_asymptotics_at_points_transverse(
         strip_error = True
 
     terms = []
+    vanishing_terms = []
     for data in cps_data:
         s, r, vs, cp, subs_dict = (
             data.codimension, data.direction, data.variables, data.point, data.substitutions
@@ -378,6 +386,8 @@ def _compute_asymptotics_at_points_transverse(
         unit, factors, multiplicities = (
             data.unit, data.factors, data.multiplicities
         )
+        exponent = QQ((s - d) / 2 + sum(multiplicities) - s)
+        vanishes_identically = False
 
         # If critical point lies on a single smooth component, we can compute asymptotics
         # like in the smooth case
@@ -395,6 +405,16 @@ def _compute_asymptotics_at_points_transverse(
             constant, expansion = _compute_contribution_of_complete_hyperplane_point(
                 G, data, expansion_precision
             )
+        # The contribution of a complete intersection is an exact polynomial in n, so
+        # vanishing leading coefficients lower the degree instead of hiding terms.
+        elif data.strategy == LocalPointStrategy.COMPLETE_INTERSECTION:
+            constant, expansion, degree = _compute_contribution_of_complete_intersection_point(
+                G, data, expansion_precision
+            )
+            if degree is None:
+                vanishes_identically = True
+            else:
+                exponent = QQ(degree)
         else:
             constant, expansion = _compute_contribution_of_high_order_transverse_point(
                 G, data, expansion_precision
@@ -402,7 +422,6 @@ def _compute_asymptotics_at_points_transverse(
 
         T = prod(SR(vs[i].subs(subs_dict)) ** r[i] for i in range(d))
         base = SR(1 / T)
-        exponent = QQ((s - d) / 2 + sum(multiplicities) - s)
         try:
             constant = QQbar(constant)
             if constant in QQ:
@@ -411,9 +430,17 @@ def _compute_asymptotics_at_points_transverse(
         except (ValueError, TypeError):
             pass
 
-        terms.append(
-            Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
-        )
+        term = Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
+        if vanishes_identically:
+            vanishing_terms.append(term)
+        else:
+            terms.append(term)
+
+    # A point whose exact contribution vanishes identically adds nothing. If every point
+    # vanishes, the asymptotics come from smaller exponential scales that are not
+    # computed here, so keep the zero terms to report a conservative error bound.
+    if not terms:
+        terms = vanishing_terms
 
     timer.checkpoint("Final Asymptotics")
 

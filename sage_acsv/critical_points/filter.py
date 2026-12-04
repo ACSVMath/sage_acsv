@@ -129,7 +129,13 @@ def _filter_contributing_points_by_height(points, H, vs, r):
 
         # If contributing_height != None, then a contributing point has been found. Any other contributing points
         # of larger height are just for the error bound, so they don't need to be generic.
-        if is_contributing(vs, cp, r, factors, s, contributing_height is not None and h > contributing_height):
+        # The points need not be minimal, so the log-normals are oriented by the value of each
+        # factor at the origin instead of by an arbitrary coordinate.
+        if is_contributing(
+            vs, cp, r, factors, s,
+            allow_boundary=contributing_height is not None and h > contributing_height,
+            orient_by_origin=True,
+        ):
             if contributing_height is None or h == contributing_height:
                 contributing_height = h
                 minimal_contributing_points.append(cp)

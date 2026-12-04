@@ -210,7 +210,8 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
     M = matrix(
         [
             [
-                QQ(H.derivative(v)) for v in vs
+                QQ(H.derivative(v)) if H.derivative(v) in QQ else QQbar(H.derivative(v))
+                for v in vs
             ] for H in Hs
         ]
     )
@@ -250,7 +251,15 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
         return P.coefficient(n**deg)
 
     # Return the coefficients of the resulting power series in n
-    return [(-1)**(sum(exps) + len(vs))*get_coefficient(Pseries, n, k)/M.determinant().abs() for k in range(sum(exps)-len(vs)+1)][::-1][:expansion_precision]
+    return list(
+        reversed(
+            [
+                (-1)**(sum(exps) + len(vs))*get_coefficient(Pseries, n, k) /
+                (transverse_leading_normalization(Hs, vs, r, cp) / prod(cp))
+                for k in range(sum(exps)-len(vs)+1)
+            ]
+        )
+    )[:expansion_precision]
 
 
 def _general_term_asymptotics_smooth(G, H, r, vs, cp, expansion_precision):
@@ -381,3 +390,137 @@ def _general_term_asymptotics_smooth(G, H, r, vs, cp, expansion_precision):
         pass
 
     return res
+
+
+def _general_term_asymptotics_complete_intersection(G, Hs, exps, unit, r, vs, cp):
+    r"""
+    Compute the exact contribution of a critical point where `d` smooth factors of the
+    denominator intersect transversely in `d` variables.
+
+    Near such a point the values `y_i = H_i(z)` of the factors are local coordinates,
+    and the contribution of ``cp`` to the coefficients is a local residue. It equals
+    ``cp^(-n*r)`` times a polynomial in `n` of degree at most ``sum(exps) - d``, which
+    this function computes exactly by inverting `z \mapsto y` as a power series. Unlike
+    :func:`._general_term_asymptotics_complete_intersection_hyperplane`, the factors
+    do not need to be linear. All coefficients of the polynomial are computed, so the
+    true leading term is found even when the numerator vanishes at ``cp``.
+
+    Typically, this function is called as a subroutine of :func:`._compute_asymptotics_at_points`.
+
+    INPUT:
+
+    * ``G`` -- A polynomial in ``vs``.
+    * ``Hs`` -- A list of `d` polynomials in ``vs`` that vanish at ``cp`` and have
+      linearly independent gradients there.
+    * ``exps`` -- A list of integers representing the multiplicity of each of the polynomials in ``Hs``.
+    * ``unit`` -- A polynomial in ``vs`` that does not vanish at ``cp``, such that the
+      rational function is `G / (\mathrm{unit} \cdot \prod_i H_i^{e_i})`.
+    * ``r`` -- The direction. A length `d` vector of positive algebraic numbers (usually
+      integers).
+    * ``vs`` -- Tuple of variables occurring in ``G`` and ``Hs``.
+    * ``cp`` -- A minimal contributing point of ``F`` with coordinates specified in the
+      same order as in ``vs``.
+
+    OUTPUT:
+
+    The list of coefficients of `n^K, n^{K-1}, \ldots, n^0` in the polynomial, where
+    `K` is ``sum(exps) - d``.
+
+    EXAMPLES:
+
+    For linear factors the result agrees with
+    :func:`._general_term_asymptotics_complete_intersection_hyperplane`::
+
+        sage: from sage_acsv.asymptotics.general_terms import _general_term_asymptotics_complete_intersection
+        sage: R.<x, y> = QQ[]
+        sage: _general_term_asymptotics_complete_intersection(1, [3-2*x-y, 3-x-2*y], [2, 3], 1, [1, 1], [x, y], [1, 1])
+        [1/162, 0, -7/162, -1/27]
+
+    In the direction `(2, 1)`, the coefficients of `(x - y)/((1-x)^2 (1-xy)^2)` are
+    `-n` for `n \geq 1`. The numerator vanishes at the point `(1, 1)`, so the
+    coefficient of `n^2` is zero::
+
+        sage: _general_term_asymptotics_complete_intersection(x - y, [1-x, 1-x*y], [2, 2], 1, [2, 1], [x, y], [1, 1])
+        [0, -1, 0]
+    """
+    d = len(vs)
+    K = sum(exps) - d
+    R = PolynomialRing(QQbar, vs)
+    vs = R.gens()
+    G, unit = R(SR(G)), R(SR(unit))
+    Hs = [R(SR(H)) for H in Hs]
+    cp = [QQbar(c) for c in cp]
+    subs_dict = dict(zip(vs, cp))
+
+    # Series in the local coordinates y_i = Hs[i](z), with n kept as an exact
+    # parameter. Only the degree in the y_i is truncated, at the total degree K of
+    # the residue monomial.
+    S = PolynomialRing(QQbar, ["n"] + [f"y{i}" for i in range(d)])
+    n, ys = S.gen(0), S.gens()[1:]
+
+    def truncate(p):
+        return S({e: c for e, c in p.dict().items() if sum(e[1:]) <= K})
+
+    def truncated_power_sum(p, coefficients):
+        # sum_k coefficients[k] * p^k, for p with no constant term in the y_i
+        result, power = S.zero(), S.one()
+        for k, c in enumerate(coefficients):
+            if k > 0:
+                power = truncate(power * p)
+            result += c * power
+        return result
+
+    def evaluate_at(p, z):
+        return truncate(R.hom(z, codomain=S)(p))
+
+    A = matrix(QQbar, [[H.derivative(v).subs(subs_dict) for v in vs] for H in Hs])
+    if A.determinant() == 0:
+        raise ACSVException("Factors do not intersect transversely at the point.")
+    A_S, A_inv_S = A.change_ring(S), A.inverse().change_ring(S)
+
+    # Invert y = Hs(z) near cp by fixed point iteration on z = cp + delta. Each step
+    # gains one order, starting from the linear approximation.
+    y = vector(S, ys)
+    delta = A_inv_S * y
+    for _ in range(K):
+        z = [c + e for c, e in zip(cp, delta)]
+        nonlinear = vector(S, [evaluate_at(H, z) for H in Hs]) - A_S * delta
+        delta = vector(S, [truncate(e) for e in A_inv_S * (y - nonlinear)])
+    z = [c + e for c, e in zip(cp, delta)]
+
+    # Residue of G / (unit * prod(H^e)) * z^(-n*r) dz / z at y = 0, in the y coordinates:
+    # dz = dy / J(z), and z^(-n*r) = cp^(-n*r) * exp(-n * sum_j r_j log(z_j / cp_j)).
+    J = matrix(R, [[H.derivative(v) for v in vs] for H in Hs]).determinant()
+    denominator = S.one()
+    for f in [evaluate_at(unit, z), evaluate_at(J, z)] + z:
+        denominator = truncate(denominator * f)
+    denominator_0 = denominator.constant_coefficient()
+    inverse_denominator = truncated_power_sum(
+        1 - denominator / denominator_0, [1] * (K + 1)
+    ) / denominator_0
+
+    log_series = sum(
+        QQbar(ri) * truncated_power_sum(
+            delta[j] / cp[j], [0] + [QQ((-1)**(k + 1)) / k for k in range(1, K + 1)]
+        )
+        for j, ri in enumerate(r)
+    )
+    exp_series = truncated_power_sum(
+        -n * log_series, [QQ.one() / factorial(k) for k in range(K + 1)]
+    )
+
+    integrand = truncate(evaluate_at(G, z) * inverse_denominator)
+    integrand = truncate(integrand * exp_series)
+    target = tuple(e - 1 for e in exps)
+    polynomial_in_n = [QQbar.zero()] * (K + 1)
+    for e, c in integrand.dict().items():
+        if tuple(e[1:]) == target:
+            polynomial_in_n[e[0]] += c
+
+    # Orient the residue like the integration torus. For s = d, the log-gradient matrix
+    # divided by the phase-correct normalization is the sign (-1)^d * sign(det(V)) of the
+    # outward-oriented log-normals V.
+    Gamma = matrix(QQbar, [[cp[j] * A[i, j] for j in range(d)] for i in range(d)])
+    orientation = Gamma.determinant() / transverse_leading_normalization(Hs, vs, r, cp)
+
+    return [orientation * c for c in reversed(polynomial_in_n)]
