@@ -70,7 +70,6 @@ def _general_term_asymptotics(G, Hs, unit, r, vs, cp, expansion_precision):
     G, Hs, unit = R(SR(G)), [R(SR(H)) for H in Hs], R(SR(unit))
     subs_dict = {vs[i]: cp[i] for i in range(d)}
 
-    # Step 3: Compute the gamma matrix as defined in 9.10
     Gamma = matrix(
         [[(v * Q.derivative(v)) for v in vs] for Q in Hs]
         + [
@@ -166,11 +165,11 @@ def _general_term_asymptotics(G, Hs, unit, r, vs, cp, expansion_precision):
     except (TypeError, ValueError, NotImplementedError):
         pass
 
-    if res[0] == leading_term:
-        return res
-    if res[0] == -leading_term:
-        return [-term for term in res]
-    raise ACSVException("Issue with computing general terms - this should never happen.")
+    orientation = Gamma.determinant().subs(subs_dict) / transverse_leading_normalization(Hs, vs, r, cp) / abs(prod([v for v in vs[: d - s]]).subs(subs_dict))
+    assert orientation in [-1, 1] # for maintenence; this should never fail in practice
+
+    return [orientation * term for term in res]
+
 
 
 def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit, r, vs, cp, expansion_precision):
@@ -522,5 +521,6 @@ def _general_term_asymptotics_complete_intersection(G, Hs, exps, unit, r, vs, cp
     # outward-oriented log-normals V.
     Gamma = matrix(QQbar, [[cp[j] * A[i, j] for j in range(d)] for i in range(d)])
     orientation = Gamma.determinant() / transverse_leading_normalization(Hs, vs, r, cp)
+    assert orientation in [-1, 1] # for maintenence; this should never fail in practice
 
     return [orientation * c for c in reversed(polynomial_in_n)]

@@ -516,6 +516,8 @@ def split_kronecker_representation(P, Qs, variables):
 
     A list of :class:`KroneckerComponent` objects, ordered by degree.
     """
+    if P == -1:
+        return []
     Pd = P.derivative()
     factors = sorted(
         (f.monic() for f, _ in P.factor()), key=lambda f: (f.degree(), list(f))
