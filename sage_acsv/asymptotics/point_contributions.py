@@ -229,16 +229,22 @@ def _compute_contribution_of_complete_hyperplane_point(
     )
     R = vs[0].parent()
 
-    expansion = sum(
-        term / n**term_order
-        for term_order, term in enumerate(
-            _general_term_asymptotics_complete_intersection_hyperplane(
-                G, factors, multiplicities, unit, r, vs, cp, expansion_precision
-            )
-        )
+    coefficients = _general_term_asymptotics_complete_intersection_hyperplane(
+        G, factors, multiplicities, unit, r, vs, cp
     )
 
-    return ZZ.one(), expansion
+    nonzero = [k for k, c in enumerate(coefficients) if c != 0]
+    if not nonzero:
+        return ZZ.one(), ZZ.zero(), None
+
+    first = nonzero[0]
+    degree = len(coefficients) - 1 - first
+    expansion = sum(
+        c / n**k
+        for k, c in enumerate(coefficients[first:first + expansion_precision])
+    )
+
+    return ZZ.one(), expansion, degree
 
 
 def _compute_contribution_of_complete_intersection_point(
