@@ -14,7 +14,7 @@ from sage.rings.qqbar import QQbar
 from sage.rings.rational_field import QQ
 from sage.symbolic.expression import Expression
 from sage.symbolic.ring import SymbolicRing, SR
-from sage.symbolic.operators import add_vararg
+from sage.symbolic.operators import add_vararg, mul_vararg
 from sage.symbolic.constants import pi
 from sage.symbolic.relation import solve
 from sage_acsv.data.terms import Term, LimitTheoremTerm
@@ -139,12 +139,17 @@ def get_expansion_terms(
         term = Term(
             coefficient=QQ.one(), pi_factor=QQ.one(), base=QQ.one(), power=QQ.zero()
         )
-        if summand in QQbar:
+        if summand.operator() is None and summand in QQbar:
             term.coefficient = QQbar(summand)
             decomposed_terms.append(term)
             continue
 
-        for v in summand.operands():
+        if summand.operator() == mul_vararg:
+            operands = summand.operands()
+        else:
+            operands = [summand]
+
+        for v in operands:
             if n in v.args():
                 if v.degree(n) != 0:
                     term.power += v.degree(n)

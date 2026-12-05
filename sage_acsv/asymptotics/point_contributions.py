@@ -8,6 +8,7 @@ from sage.symbolic.ring import SR
 from .data import ClassifiedPoint
 from .general_terms import (
     _general_term_asymptotics,
+    _general_term_asymptotics_complete_intersection,
     _general_term_asymptotics_complete_intersection_hyperplane,
     _general_term_asymptotics_smooth,
 )
@@ -48,7 +49,7 @@ def _compute_contribution_of_simple_transverse_point(
         data.point,
         data.substitutions,
     )
-    unit, factors, extra_factors = data.unit, data.factors, data.extra_factors
+    unit, factors = data.unit, data.factors
     d = len(vs)
 
     Qw = compute_implicit_hessian(factors, vs, r, subs_dict)
@@ -56,10 +57,10 @@ def _compute_contribution_of_simple_transverse_point(
         term / n**term_order
         for term_order, term in enumerate(
             _general_term_asymptotics(
-                G, factors, extra_factors, r, vs, cp, expansion_precision
+                G, factors, unit, r, vs, cp, expansion_precision
             )
         )
-    ) / unit
+    )
     constant = SR(
         1
         / compute_square_root_determinant_of_hessian(Qw)
@@ -100,11 +101,10 @@ def _compute_contribution_of_high_order_transverse_point(
         data.point,
         data.substitutions,
     )
-    unit, factors, multiplicities, extra_factors = (
+    unit, factors, multiplicities = (
         data.unit,
         data.factors,
         data.multiplicities,
-        data.extra_factors,
     )
     d = len(vs)
     R = vs[0].parent()
@@ -123,8 +123,7 @@ def _compute_contribution_of_high_order_transverse_point(
         expansion = SR(
             G.subs(subs_dict)
             / transverse_leading_normalization(factors, vs, r, cp)
-            / unit
-            / R(prod(extra_factors)).subs(subs_dict)
+            / R(unit).subs(subs_dict)
         )
         constant = SR(
             1
@@ -134,9 +133,8 @@ def _compute_contribution_of_high_order_transverse_point(
     else:
         expansion = SR(
             G.subs(subs_dict)
-            / unit
+            / R(unit).subs(subs_dict)
             / abs(Gamma.determinant())
-            / R(prod(extra_factors)).subs(subs_dict)
         )
         constant = ZZ.one()
 
@@ -229,14 +227,73 @@ def _compute_contribution_of_complete_hyperplane_point(
         data.factors,
         data.multiplicities,
     )
+    R = vs[0].parent()
 
+    coefficients = _general_term_asymptotics_complete_intersection_hyperplane(
+        G, factors, multiplicities, unit, r, vs, cp
+    )
+
+    nonzero = [k for k, c in enumerate(coefficients) if c != 0]
+    if not nonzero:
+        return ZZ.one(), ZZ.zero(), None
+
+    first = nonzero[0]
+    degree = len(coefficients) - 1 - first
     expansion = sum(
-        term / n**term_order
-        for term_order, term in enumerate(
-            _general_term_asymptotics_complete_intersection_hyperplane(
-                G, factors, multiplicities, r, vs, cp, expansion_precision
-            )
-        )
-    ) / unit.subs(subs_dict)
+        c / n**k
+        for k, c in enumerate(coefficients[first:first + expansion_precision])
+    )
 
-    return ZZ.one(), expansion
+    return ZZ.one(), expansion, degree
+
+
+def _compute_contribution_of_complete_intersection_point(
+    G, data: ClassifiedPoint, expansion_precision
+):
+    r"""Compute quantities used to determine the asymptotic contribution of a point of a
+    multivariate rational function described by the ``ClassifiedPoint`` data.
+    This is typically called as a subroutine of :func:`._compute_asymptotics_at_points_transverse`.
+
+    Assumes the classified point is a transverse intersection of `d` exact polynomial
+    factors of the denominator in `d` variables, with any multiplicities.
+
+    The contribution is exactly the base to the power `n` times a polynomial in `n`.
+    Leading coefficients of that polynomial can vanish, for instance when the numerator
+    vanishes at the point. They are skipped, so the returned degree is the true degree
+    of the contribution and the expansion starts with its true leading coefficient.
+
+    INPUT:
+
+    * ``G`` -- A polynomial.
+    * ``data`` -- A ``ClassifiedPoint`` object.
+    * ``expansion_precision`` -- an integer.
+
+    OUTPUT:
+
+    The ``constant`` and ``expansion`` terms of an asymptotic contribution, and the
+    degree in `n` of the contribution, or ``None`` if the contribution is identically
+    zero.
+    """
+    n = SR.var("n")
+    r, vs, cp = data.direction, data.variables, data.point
+    unit, factors, multiplicities = (
+        data.unit,
+        data.factors,
+        data.multiplicities,
+    )
+
+    coefficients = _general_term_asymptotics_complete_intersection(
+        G, factors, multiplicities, unit, r, vs, cp
+    )
+    nonzero = [k for k, c in enumerate(coefficients) if c != 0]
+    if not nonzero:
+        return ZZ.one(), ZZ.zero(), None
+
+    first = nonzero[0]
+    degree = len(coefficients) - 1 - first
+    expansion = sum(
+        c / n**k
+        for k, c in enumerate(coefficients[first:first + expansion_precision])
+    )
+
+    return ZZ.one(), expansion, degree

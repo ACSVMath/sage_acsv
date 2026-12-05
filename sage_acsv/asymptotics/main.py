@@ -100,7 +100,7 @@ Here is the asymptotic growth of the Delannoy numbers:
 
     sage: F8 = 1/(1 - x^7)
     sage: diagonal_asymptotics_combinatorial(F8)
-    1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
+    1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175582?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175582?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
 
 This example is for a generating function whose singularities have
 very close moduli:
@@ -119,7 +119,7 @@ from sage.misc.misc_c import prod
 from sage.rings.ideal import Ideal
 from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
-from sage.rings.qqbar import AA
+from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 
 from .contributions import (
@@ -450,7 +450,6 @@ def diagonal_asymptotics_combinatorial(
         sage: from sage_acsv import ACSVSettings
         sage: ACSVSettings.set_logging_level(logging.INFO)
         sage: diagonal_asymptotics_combinatorial(1/(1 - x - y))
-        INFO:sage_acsv:... Executed Kronecker in ... seconds.
         INFO:sage_acsv:... Executed Minimal Points in ... seconds.
         INFO:sage_acsv:... Executed Final Asymptotics in ... seconds.
         1/sqrt(pi)*4^n*n^(-1/2) + O(4^n*n^(-3/2))
@@ -657,7 +656,7 @@ def diagonal_asymptotics_hyperplane(
         sage: diagonal_asymptotics_hyperplane(1/((1-x/3-2*y/3)*(1-2*x/3-y/3)), r=[3,1])
         6.531972647421808?/sqrt(pi)*(2048/2187)^n*n^(-1/2) + O((2048/2187)^n*n^(-3/2))
         sage: diagonal_asymptotics_hyperplane(SR(1/((3-2*x-y)*(3-x-2*y)*(1-x/4-y/4))))
-        1/3 + O((8/9)^n*n^(-1/2))
+        2/3 + O((8/9)^n*n^(-1/2))
 
     Non-combinatorial example::
 
@@ -707,7 +706,7 @@ def diagonal_asymptotics_hyperplane(
     # Make sure G and H are coprime, and that H does not vanish at 0
     G, H = _rational_function_reduce(G, H)
     G, H = R(G), R(H)
-    Hs = [f for f, _ in H.factor()]
+    Hs = [f for f, _ in H.change_ring(QQbar).factor()]
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):

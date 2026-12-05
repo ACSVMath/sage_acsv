@@ -13,6 +13,7 @@ from sage.symbolic.ring import SR
 from .data import ClassifiedPoint, LocalPointStrategy
 from .point_contributions import (
     _compute_contribution_of_complete_hyperplane_point,
+    _compute_contribution_of_complete_intersection_point,
     _compute_contribution_of_high_order_transverse_point,
     _compute_contribution_of_simple_transverse_point,
     _compute_contribution_of_smooth_point,
@@ -20,7 +21,7 @@ from .point_contributions import (
 from sage_acsv.data.terms import Term
 from sage_acsv.debug import Timer, acsv_logger
 from sage_acsv.helpers.factorization import (
-    _compute_transverse_factorization_at_point,
+    compute_transverse_factorization_at_point,
     _find_parametrizing_order,
 )
 from sage_acsv.helpers.utils import (
@@ -264,6 +265,7 @@ def _compute_asymptotics_at_points_transverse(
     contributing_points,
     expansion_precision,
     output_format,
+    hyperplane=False
 ):
     r"""Compute contributing points of a combinatorial multivariate
     rational function `F=G/H` admitting a finite number of critical points where the singular variety is the transverse union of smooth varieties.
@@ -295,6 +297,8 @@ def _compute_asymptotics_at_points_transverse(
         is asymptotic output.
     * ``as_symbolic`` -- (Optional) deprecated in favor of the equivalent
       ``output_format="symbolic"``. Will be removed in a future release.
+    * ``hyperplane`` -- (Optional) whether this is being called as a subroutine of
+     the hyperplane case (default is ``False``).
 
     OUTPUT:
 
@@ -323,8 +327,8 @@ def _compute_asymptotics_at_points_transverse(
         subs_dict = {vs[i]: cp[i] for i in range(d)}
 
         # Compute factorization around the critical point
-        unit, factors, multiplicities, extra_factors  = _compute_transverse_factorization_at_point(
-            H, vs, subs_dict
+        unit, factors, multiplicities = compute_transverse_factorization_at_point(
+            H, vs, cp, 2 if expansion_precision is None else 2 * expansion_precision + 1
         )
         s = len(factors)
 
@@ -338,6 +342,12 @@ def _compute_asymptotics_at_points_transverse(
             local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
         elif s == d and all(f.degree() == 1 for f in factors):
             local_strategy = LocalPointStrategy.HYPERPLANE_COMPLETE
+        elif s == d and unit * prod(
+            f**m for f, m in zip(factors, multiplicities)
+        ) == H:
+            # Exact polynomial factors (not truncated local series), so the local
+            # residue can be computed exactly.
+            local_strategy = LocalPointStrategy.COMPLETE_INTERSECTION
         else:
             local_strategy = LocalPointStrategy.TRANSVERSE_HIGHER_ORDER
 
@@ -351,8 +361,7 @@ def _compute_asymptotics_at_points_transverse(
                 substitutions=subs_dict,
                 unit=unit,
                 factors=factors,
-                multiplicities=multiplicities,
-                extra_factors=extra_factors
+                multiplicities=multiplicities
             )
         )
 
@@ -365,6 +374,7 @@ def _compute_asymptotics_at_points_transverse(
         expansion_precision = 1
 
     if all(
+        hyperplane and
         data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE and
         expansion_precision > sum(data.multiplicities) - d
         for data in cps_data
@@ -372,14 +382,16 @@ def _compute_asymptotics_at_points_transverse(
         strip_error = True
 
     terms = []
-    n = SR.var("n")
+    vanishing_terms = []
     for data in cps_data:
         s, r, vs, cp, subs_dict = (
             data.codimension, data.direction, data.variables, data.point, data.substitutions
         )
-        unit, factors, multiplicities, extra_factors = (
-            data.unit, data.factors, data.multiplicities, data.extra_factors
+        unit, factors, multiplicities = (
+            data.unit, data.factors, data.multiplicities
         )
+        exponent = QQ((s - d) / 2 + sum(multiplicities) - s)
+        vanishes_identically = False
 
         # If critical point lies on a single smooth component, we can compute asymptotics
         # like in the smooth case
@@ -394,9 +406,23 @@ def _compute_asymptotics_at_points_transverse(
             )
         # When we have a complete intersection of hyperplanes, we know the degree of the polynomial expansion.
         elif data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
-            constant, expansion = _compute_contribution_of_complete_hyperplane_point(
+            constant, expansion, degree = _compute_contribution_of_complete_hyperplane_point(
                 G, data, expansion_precision
             )
+            if degree is None:
+                vanishes_identically = True
+            else:
+                exponent = QQ(degree)
+        # The contribution of a complete intersection is an exact polynomial in n, so
+        # vanishing leading coefficients lower the degree instead of hiding terms.
+        elif data.strategy == LocalPointStrategy.COMPLETE_INTERSECTION:
+            constant, expansion, degree = _compute_contribution_of_complete_intersection_point(
+                G, data, expansion_precision
+            )
+            if degree is None:
+                vanishes_identically = True
+            else:
+                exponent = QQ(degree)
         else:
             constant, expansion = _compute_contribution_of_high_order_transverse_point(
                 G, data, expansion_precision
@@ -404,7 +430,6 @@ def _compute_asymptotics_at_points_transverse(
 
         T = prod(SR(vs[i].subs(subs_dict)) ** r[i] for i in range(d))
         base = SR(1 / T)
-        exponent = QQ((s - d) / 2 + sum(multiplicities) - s)
         try:
             constant = QQbar(constant)
             if constant in QQ:
@@ -413,10 +438,17 @@ def _compute_asymptotics_at_points_transverse(
         except (ValueError, TypeError):
             pass
 
-        if constant * expansion != 0:
-            terms.append(
-                Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
-            )
+        term = Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
+        if vanishes_identically:
+            vanishing_terms.append(term)
+        else:
+            terms.append(term)
+
+    # A point whose exact contribution vanishes identically adds nothing. If every point
+    # vanishes, the asymptotics come from smaller exponential scales that are not
+    # computed here, so keep the zero terms to report a conservative error bound.
+    if not terms:
+        terms = vanishing_terms
 
     timer.checkpoint("Final Asymptotics")
 
@@ -477,9 +509,13 @@ def _compute_asymptotics_at_points_hyperplane(
     timer = Timer()
     timer.checkpoint()
     d = len(vs)
+    R = PolynomialRing(QQbar, len(vs), vs)
+    G = R(SR(G))
+    H = R(SR(H))
+    vs = [R(SR(v)) for v in vs]
 
     result = _compute_asymptotics_at_points_transverse(
-        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format
+        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format, hyperplane=True
     )
 
     output_format = ACSVSettings.get_default_output_format() if output_format is None else ACSVSettings.Output(output_format)
@@ -569,7 +605,6 @@ def _compute_asymptotics_at_points_smooth(
                 unit=1,
                 factors=[H],
                 multiplicities=[1],
-                extra_factors=[],
             ),
             expansion_precision,
         )
@@ -582,10 +617,9 @@ def _compute_asymptotics_at_points_smooth(
         except (ValueError, TypeError):
             pass
 
-        if constant * expansion != 0:
-            terms.append(
-                Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
-            )
+        terms.append(
+            Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
+        )
 
     timer.checkpoint("Final Asymptotics")
 
@@ -619,11 +653,12 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
             result = sum([a**n * b * c * d for (a, b, c, d) in result])
 
     elif output_format == ACSVSettings.Output.TERMS:
-        result = terms
+        result = [term for term in terms]
 
     elif output_format == ACSVSettings.Output.ASYMPTOTIC:
         AR = AsymptoticRing("QQbar^n * n^QQ", QQbar)
         n = AR.gen()
+        term = terms[0]
         try:
             result = sum(
                 [  # bug in AsymptoticRing requires splitting out modulus manually

@@ -26,7 +26,8 @@ def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_line
     * ``u_`` -- Variable not contained in the variables in system
     * ``vs`` -- Variables of the system
     * ``linear_form`` -- (Optional) A linear combination of the input
-      variables that separates the critical point solutions
+      variables that separates the critical point solutions or
+    -1, [] if the system has no complex solutions.
 
     OUTPUT:
 
@@ -69,7 +70,10 @@ def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_line
             "Trouble computing Groebner basis. System may be too large."
         )
 
-    if ideal.dimension() != 0:
+    dim = ideal.dimension()
+    if dim == -1:
+        return -1, []
+    elif dim > 0:
         raise ACSVException(
             f"Ideal {ideal} is not 0-dimensional. Cannot compute Kronecker representation."
         )

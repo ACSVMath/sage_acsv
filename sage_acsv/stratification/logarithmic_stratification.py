@@ -1,0 +1,109 @@
+"""Functions related to computing logarithmic stratifications."""
+
+from sage.libs.singular.function import singular_function
+from sage.matrix.constructor import matrix
+from sage.matrix.special import block_diagonal_matrix
+from sage.rings.ideal import Ideal
+
+from sage_acsv.data.exceptions import ACSVException
+
+def logarithmic_syzygys(IX):
+    r"""Computes the syzygy matrix whose rows are coordinates of a logarithmic vector field
+    of an ideal ``IX`` of a polynomial ring `R`.
+
+    INPUT:
+
+    * ``IX`` -- An ideal representation of an algebraic variety `X`.
+
+    OUTPUT:
+
+    A `k \times n` matrix of polynomials of `R`, where `k` is the dimension of `X` and `n` is the number of 
+    variables of `R`.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.stratification.logarithmic_stratification import logarithmic_syzygys
+        sage: R.<x,y,z> = PolynomialRing(QQ, 3)
+        sage: IX = Ideal(x*y - z^3)
+        sage: logarithmic_syzygys(IX)
+        [    0   3*y     z]
+        [  3*x     0     z]
+        [3*z^2     0     y]
+        [    0 3*z^2     x]
+    """
+    R = IX.ring()
+    Fs = list(IX.gens())
+    jac = matrix(R, [f.gradient() for f in Fs])
+    row = matrix(R, 1, len(Fs), Fs)
+    M = jac.augment(block_diagonal_matrix([row] * len(Fs)))
+    syz = matrix(R, singular_function("syz")(M))
+    return syz.matrix_from_columns(range(R.ngens()))
+
+def meets_rank_criterion(IX):
+    r"""Determines if the variety determined by the ideal ``IX`` meets the rank criterion.
+
+    The rank criterion states that for every point `p` in the variety `X` defined by ``IX``,
+    the dimension of `T_pX` is at most the rank of the logarithmic syzygys matrix 
+    (see :meth:`logarithmic_syzygys`).
+
+    When this criterion is met, a logarithmic stratification gives a (not necessarily canonical)
+    Whitney stratification (see :meth:`logarithmic_stratification`).
+
+    INPUT:
+
+    * ``IX`` -- An ideal representation of the algebraic variety `X`.
+
+    OUTPUT:
+
+    A boolean.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.stratification.logarithmic_stratification import meets_rank_criterion
+        sage: R.<x,y,z> = PolynomialRing(QQ, 3)
+        sage: IX = Ideal(x*y - z^3)
+        sage: meets_rank_criterion(IX)
+        True
+    """
+    A = logarithmic_syzygys(IX)
+    R = IX.ring()
+    IX = IX.radical()
+    for k in range(R.ngens()):
+        ID_k = Ideal(IX.gens() + A.minors(k+1))
+        if ID_k.dimension() > k:
+            return False
+
+    return True
+
+def logarithmic_stratification(IX):
+    r"""Computes a logarithmic stratification of the variety determined by the ideal ``IX``, assuming
+    it meets the rank criterion.
+
+    A logarithmic stratification gives a (not necessarily canonical) Whitney stratification 
+    (see :meth:`logarithmic_stratification`).
+
+    INPUT:
+
+    * ``IX`` -- An ideal representation of the algebraic variety `X`.
+
+    OUTPUT:
+
+    A list of ideals where the ``i``-th entry represent the `i`-dimensional stratum.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.stratification.logarithmic_stratification import logarithmic_stratification
+        sage: R.<x,y,z> = PolynomialRing(QQ, 3)
+        sage: IX = Ideal(x*y - z^3)
+        sage: logarithmic_stratification(IX)
+        [Ideal (z, y, x) of Multivariate Polynomial Ring in x, y, z over Rational Field,
+         Ideal (z, y, x) of Multivariate Polynomial Ring in x, y, z over Rational Field,
+         Ideal (z^3 - x*y) of Multivariate Polynomial Ring in x, y, z over Rational Field]
+    """
+    R = IX.ring()
+    IX = IX.radical()
+    A = logarithmic_syzygys(IX)
+    if not meets_rank_criterion(IX):
+        raise ACSVException("Cannot compute logarithmic stratification - rank condition not met.")
+
+    return [Ideal(IX.gens() + A.minors(k+1)).radical() for k in range(R.ngens())]
