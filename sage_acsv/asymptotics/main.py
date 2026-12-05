@@ -119,7 +119,7 @@ from sage.misc.misc_c import prod
 from sage.rings.ideal import Ideal
 from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
-from sage.rings.qqbar import AA
+from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 
 from .contributions import (
@@ -706,7 +706,7 @@ def diagonal_asymptotics_hyperplane(
     # Make sure G and H are coprime, and that H does not vanish at 0
     G, H = _rational_function_reduce(G, H)
     G, H = R(G), R(H)
-    Hs = [f for f, _ in H.factor()]
+    Hs = [f for f, _ in H.change_ring(QQbar).factor()]
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):

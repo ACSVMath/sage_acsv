@@ -265,6 +265,7 @@ def _compute_asymptotics_at_points_transverse(
     contributing_points,
     expansion_precision,
     output_format,
+    hyperplane=False
 ):
     r"""Compute contributing points of a combinatorial multivariate
     rational function `F=G/H` admitting a finite number of critical points where the singular variety is the transverse union of smooth varieties.
@@ -296,6 +297,8 @@ def _compute_asymptotics_at_points_transverse(
         is asymptotic output.
     * ``as_symbolic`` -- (Optional) deprecated in favor of the equivalent
       ``output_format="symbolic"``. Will be removed in a future release.
+    * ``hyperplane`` -- (Optional) whether this is being called as a subroutine of
+     the hyperplane case (default is ``False``).
 
     OUTPUT:
 
@@ -371,6 +374,7 @@ def _compute_asymptotics_at_points_transverse(
         expansion_precision = 1
 
     if all(
+        hyperplane and
         data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE and
         expansion_precision > sum(data.multiplicities) - d
         for data in cps_data
@@ -402,9 +406,13 @@ def _compute_asymptotics_at_points_transverse(
             )
         # When we have a complete intersection of hyperplanes, we know the degree of the polynomial expansion.
         elif data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
-            constant, expansion = _compute_contribution_of_complete_hyperplane_point(
+            constant, expansion, degree = _compute_contribution_of_complete_hyperplane_point(
                 G, data, expansion_precision
             )
+            if degree is None:
+                vanishes_identically = True
+            else:
+                exponent = QQ(degree)
         # The contribution of a complete intersection is an exact polynomial in n, so
         # vanishing leading coefficients lower the degree instead of hiding terms.
         elif data.strategy == LocalPointStrategy.COMPLETE_INTERSECTION:
@@ -501,9 +509,13 @@ def _compute_asymptotics_at_points_hyperplane(
     timer = Timer()
     timer.checkpoint()
     d = len(vs)
+    R = PolynomialRing(QQbar, len(vs), vs)
+    G = R(SR(G))
+    H = R(SR(H))
+    vs = [R(SR(v)) for v in vs]
 
     result = _compute_asymptotics_at_points_transverse(
-        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format
+        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format, hyperplane=True
     )
 
     output_format = ACSVSettings.get_default_output_format() if output_format is None else ACSVSettings.Output(output_format)
@@ -646,6 +658,7 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
     elif output_format == ACSVSettings.Output.ASYMPTOTIC:
         AR = AsymptoticRing("QQbar^n * n^QQ", QQbar)
         n = AR.gen()
+        term = terms[0]
         try:
             result = sum(
                 [  # bug in AsymptoticRing requires splitting out modulus manually

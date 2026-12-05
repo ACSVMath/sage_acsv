@@ -149,9 +149,9 @@ def build_smooth_critical_point_system(
     r_polys = problem.r_polynomials
 
     system = [H] + [
-        H_var * H.derivative(H_var) - r_var * lambda_
-        for H_var, r_var in zip(vs, r)
-    ]
+        r[-1] * vi * H.derivative(vi) - ri * vs[-1] * H.derivative(vs[-1])
+        for vi, ri in zip(vs[:-1], r[:-1])
+    ] + [prod(vs) * lambda_ - 1]
     system.extend(r_polys)
 
     return system

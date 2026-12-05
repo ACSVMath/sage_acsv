@@ -172,7 +172,7 @@ def _general_term_asymptotics(G, Hs, unit, r, vs, cp, expansion_precision):
 
 
 
-def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit, r, vs, cp, expansion_precision):
+def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit, r, vs, cp):
     r"""
     Compute coefficients of general (not necessarily leading) terms of the asymptotic expansion for a given critical
     point of a rational combinatorial multivariate rational function lying on a complete intersection of hyperplanes.
@@ -190,8 +190,6 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
     * ``vs`` -- Tuple of variables occurring in ``G`` and ``Hs``.
     * ``cp`` -- A minimal critical point of ``F`` with coordinates specified in the
       same order as in ``vs``.
-    * ``expansion_precision`` -- A positive integer value. This is the number of terms
-      for which to compute coefficients in the asymptotic expansion.
 
     OUTPUT:
 
@@ -201,9 +199,7 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
 
         sage: from sage_acsv.asymptotics.general_terms import _general_term_asymptotics_complete_intersection_hyperplane
         sage: R.<x, y> = QQ[]
-        sage: _general_term_asymptotics_complete_intersection_hyperplane(1, [3-2*x-y, 3-x-2*y], [2, 3], 1, [1, 1], [x, y], [1, 1], 2)
-        [1/162, 0]
-        sage: _general_term_asymptotics_complete_intersection_hyperplane(1, [3-2*x-y, 3-x-2*y], [2, 3], 1, [1, 1], [x, y], [1, 1], 5)
+        sage: _general_term_asymptotics_complete_intersection_hyperplane(1, [3-2*x-y, 3-x-2*y], [2, 3], 1, [1, 1], [x, y], [1, 1])
         [1/162, 0, -7/162, -1/27]
     """
     M = matrix(
@@ -215,7 +211,7 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
         ]
     )
 
-    N = sum(exps) + expansion_precision + 1
+    N = 2*sum(exps) + 1
 
     # Perform the change of variables z = cp + M^(-1)*t
     subs_dict = {vs[i]: cp[i] for i in range(len(vs))}
@@ -258,7 +254,7 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
                 for k in range(sum(exps)-len(vs)+1)
             ]
         )
-    )[:expansion_precision]
+    )
 
 
 def _general_term_asymptotics_smooth(G, H, r, vs, cp, expansion_precision):
