@@ -6,6 +6,7 @@ from sage.modules.free_module_element import vector
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
+from sage.rings.real_mpfi import RealIntervalField
 from sage.symbolic.ring import SR
 from sage_acsv.data.exceptions import ACSVException
 
@@ -156,10 +157,20 @@ def compute_square_root_determinant_of_hessian(hessian):
     # The sqrt function in Sage computes the principal branch by default
     sqrt_prod = QQbar(prod(ev.sqrt() ** m for (ev, m) in eigenvalues_with_multiplicity))
 
-    if sqrt_det.real().sign() == sqrt_prod.real().sign() and sqrt_det.imag().sign() == sqrt_prod.imag().sign():
+    ratio = (sqrt_det/sqrt_prod).real()
+    prec = 32
+    RIF = RealIntervalField(prec)
+    # The ratio should only ever be +/- 1
+    while ratio.interval_fast(RIF).absolute_diameter() >= 2:
+        prec *= 2
+        RIF = RealIntervalField(prec)
+
+    if 1 in RIF(ratio):
         return sqrt_det
-    else:
+    elif -1 in RIF(ratio):
         return -sqrt_det
+    else:
+        raise ACSVException("Issue computing sign of hessian determinant - this should never happen.")
 
 
 def transverse_leading_normalization(Hs, vs, r, cp):

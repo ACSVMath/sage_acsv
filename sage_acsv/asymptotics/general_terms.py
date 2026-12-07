@@ -212,7 +212,7 @@ def _general_term_asymptotics_complete_intersection_hyperplane(G, Hs, exps, unit
         ]
     )
 
-    N = 2*sum(exps) + 1
+    N = max(2*(sum(exps)-len(Hs)) + 1, sum(exps) + 2)
 
     # Perform the change of variables z = cp + M^(-1)*t
     subs_dict = {vs[i]: cp[i] for i in range(len(vs))}
