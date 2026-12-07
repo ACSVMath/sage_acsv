@@ -139,7 +139,7 @@ def get_expansion_terms(
         term = Term(
             coefficient=QQ.one(), pi_factor=QQ.one(), base=QQ.one(), power=QQ.zero()
         )
-        if summand.operator() is None and summand in QQbar:
+        if len(summand.args()) == 0 and summand in QQbar:
             term.coefficient = QQbar(summand)
             decomposed_terms.append(term)
             continue
@@ -154,7 +154,14 @@ def get_expansion_terms(
                 if v.degree(n) != 0:
                     term.power += v.degree(n)
                 else:
-                    term.base *= v.operands()[0]
+                    base, pow = v.operands()
+                    while pow != n:
+                        if len(base.args()) != 0:
+                            base, pow = base.operands()[0]**pow, base.operands()[1]
+                        else:
+                            base **= pow/n
+                            pow = n
+                    term.base *= base
             elif v.degree(pi) != 0:
                 pi_deg = v.degree(pi)
                 term.pi_factor *= pi**pi_deg

@@ -165,10 +165,11 @@ def _general_term_asymptotics(G, Hs, unit, r, vs, cp, expansion_precision):
     except (TypeError, ValueError, NotImplementedError):
         pass
 
-    orientation = Gamma.determinant().subs(subs_dict) / transverse_leading_normalization(Hs, vs, r, cp) / abs(prod([v for v in vs[: d - s]]).subs(subs_dict))
-    assert orientation in [-1, 1] # for maintenence; this should never fail in practice
-
-    return [orientation * term for term in res]
+    u = prod(cp[:d-s])
+    D = transverse_leading_normalization(Hs, vs, r, cp)
+    orientation = Gamma.determinant().subs(subs_dict) / (D * u)
+    assert orientation in [-1, 1]
+    return [orientation * c for c in res]
 
 
 
