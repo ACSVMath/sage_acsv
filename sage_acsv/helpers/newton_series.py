@@ -87,7 +87,10 @@ def compute_newton_series_general(phis, variables, series_precision):
 
     def NewtonRecur(Hs, N):
         if N == 1:
-            return vector([0 for _ in range(s)]), Jacobian(Hs).inverse().subs({v: 0 for v in variables})
+            origin = {v: 0 for v in variables}
+            J0 = Jacobian(Hs).subs(origin).change_ring(phis[0].base_ring())
+            return vector([0 for _ in range(s)]), J0.inverse()
+
         Fs, Gs = NewtonRecur(Hs, ceil(N / 2))
         Gs = Gs + (matrix.identity(s) - Gs * Jacobian(Hs).subs({Y[j]: Fs[j] for j in range(s)})) * Gs
         Fs = Fs - Gs * Hs.subs({Y[j]: Fs[j] for j in range(s)})

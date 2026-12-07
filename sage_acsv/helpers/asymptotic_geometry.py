@@ -10,8 +10,8 @@ from sage.rings.real_mpfi import RealIntervalField
 from sage.symbolic.ring import SR
 from sage_acsv.data.exceptions import ACSVException
 
-def compute_implicit_hessian(Hs, vs, r, subs):
-    r"""Compute the Hessian of an implicitly defined function.
+def _compute_implicit_hessian_symbolic(Hs, vs, r):
+    r"""Compute the symbolic Hessian of an implicitly defined function.
 
     Given a transverse intersection point `w` in `H_1(w),\dots,H_s(w)=0`, we can parametrize `V(H_1,\dots,H_s)`
     near `w` by writing `z_{d-s+j} = g_j(z_1,\dots,z_{d-s})`.
@@ -24,7 +24,6 @@ def compute_implicit_hessian(Hs, vs, r, subs):
     * ``Hs`` -- A list of polynomials `H`
     * ``vs`` -- A list of variables in the equation
     * ``r`` -- A direction vector
-    * ``subs`` -- a dictionary ``{v_i: w_i}`` defining the point w
 
     OUTPUT:
 
@@ -46,8 +45,6 @@ def compute_implicit_hessian(Hs, vs, r, subs):
     d = len(vs)
     s = len(Hs)
     Hs, vs = [SR(H) for H in Hs], [SR(v) for v in vs]
-    if subs:
-        subs = {SR(v): val for v, val in subs.items()}
     dHdg = matrix([[H.derivative(v) for v in vs[d - s:]] for H in Hs])
     dHdv = matrix([[H.derivative(v) for v in vs[:d - s]] for H in Hs])
     dgdv = -dHdg.inverse() * dHdv
@@ -108,10 +105,103 @@ def compute_implicit_hessian(Hs, vs, r, subs):
             for j in range(d - s)
         ]
     )
-    if subs:
-        return Hess.subs(subs)
 
     return Hess
+
+def compute_implicit_hessian(Hs, vs, r, subs=None):
+    r"""Compute the Hessian of an implicitly defined function.
+
+    Given a transverse intersection point `w` in `H_1(w),\dots,H_s(w)=0`, we can parametrize `V(H_1,\dots,H_s)`
+    near `w` by writing `z_{d-s+j} = g_j(z_1,\dots,z_{d-s})`.
+
+    Let `h(\theta_1,\dots,\theta_{d-s}) = \sum_{j=1}^s r_{d-s+j}\log g_j({w_1 \exp(i\theta_1) \dots w_{d-s} \exp(i\theta_{d-s})})`.
+    This function returns the Hessian of `h`.
+
+    INPUT:
+
+    * ``Hs`` -- A list of polynomials `H`
+    * ``vs`` -- A list of variables in the equation
+    * ``r`` -- A direction vector
+    * ``subs`` -- (Optional) A dictionary ``{v_i: w_i}`` defining the point w
+
+    OUTPUT:
+
+    The Hessian of the implicitly defined function `h` defined above.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.helpers import compute_implicit_hessian
+        sage: R.<x,y,z,w> = PolynomialRing(QQ,4)
+        sage: Hs = [
+        ....:     z^2+z*w+x*y-4,
+        ....:     w^3+z*x-y
+        ....: ]
+        sage: compute_implicit_hessian(Hs, [x,y,z,w], [1,1,1,1], {x:1,y:1,z:1,w:1})
+        [21/32     0]
+        [    0   7/8]
+    """
+    if not subs:
+        return _compute_implicit_hessian_symbolic(Hs, vs, r)
+    d = len(vs)
+    s = len(Hs)
+    apply_subs = lambda f: f.subs(subs)
+    dHdg = matrix([[apply_subs(H.derivative(v)) for v in vs[d-s:]] for H in Hs])
+    dHdg_inv = dHdg.inverse()
+    dgdv = -dHdg_inv * matrix([[apply_subs(H.derivative(v)) for v in vs[:d-s]] for H in Hs])
+    second = {}
+    for i in range(d-s):
+        for j in range(d-s):
+            rhs = vector([apply_subs(H.derivative(vs[i]).derivative(vs[j])) for H in Hs])
+            rhs += matrix(
+                [
+                    [apply_subs(H.derivative(vs[i]).derivative(g)) for g in vs[d-s:]]
+                    for H in Hs
+                ]
+            ) * dgdv.column(j)
+            rhs += matrix(
+                [
+                    [apply_subs(H.derivative(g).derivative(vs[j])) for g in vs[d-s:]]
+                    for H in Hs
+                ]
+            ) * dgdv.column(i)
+            rhs += vector(
+                [
+                    dgdv.column(i)
+                    * matrix(
+                        [
+                            [
+                                apply_subs(H.derivative(g1).derivative(g2))
+                                for g1 in vs[d-s:]
+                            ]
+                            for g2 in vs[d-s:]
+                        ]
+                    )
+                    * dgdv.column(j)
+                    for H in Hs
+                ]
+            )
+            second[i, j] = -dHdg_inv * rhs
+    p = [subs[v] for v in vs]
+    return matrix(
+        [
+            [
+                sum(
+                    (
+                        r[k]
+                        * (
+                            -p[i] * p[j] * second[i, j][k - (d-s)] * p[k]
+                            - (i == j) * dgdv[k - (d-s), j] * p[k] * p[i]
+                            + p[i] * p[j] * dgdv[k - (d-s), i] * dgdv[k - (d-s), j]
+                        )
+                        / p[k] ** 2
+                        for k in range(d-s, d)
+                    )
+                )
+                for i in range(d-s)
+            ]
+            for j in range(d-s)
+        ]
+    )
 
 
 def compute_square_root_determinant_of_hessian(hessian):
