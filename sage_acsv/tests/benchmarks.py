@@ -88,6 +88,8 @@ A photon quintic example. This example requires local transverse factorization.
     sage: diagonal_asymptotics_combinatorial(F, expansion_precision=2)
     169/6/pi*26^n*n^(-2) + O(26^n*n^(-3))
 
+Compositions by congruence successions (m=2, r=0)
+
 ::
 
     sage: F = (x**3*y**2*q**2 + x**4*y*q - 2*x**3*y**2*q - x**4*y + x**3*y**2 + x**3*y*q + x**4 - x**3*y - x**2*y*q + x**2*y - x*y*q - 2*x**2 + x*y + 1) / (x**3*y**2*q**2 + x**4*y*q - x**3*y**2 + x**3*y*q + x**4 - x**2*y*q - x*y*q - 2*x**2 + 1)
