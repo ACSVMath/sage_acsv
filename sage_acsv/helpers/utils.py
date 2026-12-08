@@ -56,7 +56,7 @@ def _dict_to_variable_order(F, d, default=1):
     return [d.get(v, default) for v in vs]
 
 
-def _prepare_expanded_polynomial_ring(variables, direction=None, include_t=True):
+def _prepare_expanded_polynomial_ring(variables, direction=None):
     r"""Prepare an auxiliary polynomial ring for computing diagonal asymptotics.
 
     INPUT:
@@ -84,8 +84,6 @@ def _prepare_expanded_polynomial_ring(variables, direction=None, include_t=True)
 
     # auxiliary variables
     auxiliary_variables = []
-    if include_t:
-        auxiliary_variables.append(SR.var("t"))
     auxiliary_variables.append(SR.var("lambda_"))
     auxiliary_variables.append(SR.var("u_"))
 

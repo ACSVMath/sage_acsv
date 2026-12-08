@@ -107,6 +107,7 @@ class ACSVSettings:
     _default_groebner_backend = DEFAULT_GROEBNER_BACKEND
     _m2 = Macaulay2()
     _julia_path = None
+    _collapse_max_degree = 8
 
     MAX_MIN_CRIT_RETRIES = 5  # Maximum number of retries for critical point detection
 
@@ -159,6 +160,22 @@ class ACSVSettings:
             20
         """
         acsv_logger.setLevel(level)
+
+    @classmethod
+    def set_default_collapse_degree(
+        cls, degree: int
+    ):
+        """Set the max degree algebraic number to be simplified by ``_collapse_zero_part``.
+        Simplifying is cheap in small number fields and gives exact forms such as ``I``. In large ones 
+        it can take seconds per coordinate.
+        """
+        cls._collapse_max_degree = degree
+
+    @classmethod
+    def get_default_collapse_degree(cls) -> int:
+        """Get the max degree algebraic number to be simplified by ``_collapse_zero_part``.
+        """
+        return cls._collapse_max_degree
 
     @classmethod
     def set_default_kronecker_backend(

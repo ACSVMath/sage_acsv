@@ -6,10 +6,35 @@ from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.rational_field import QQ
 
 from sage_acsv.backends.msolve import get_parametrization
+from sage_acsv.data.exceptions import ACSVException
 
 
 def _kronecker_representation_msolve(system, u_, vs, return_linear_form=False):
+    r"""Computes the Kronecker Representation of a system of polynomials.
+
+    Internal wrapper for processing an msolve kronecker representation output.
+
+    INPUT:
+
+    * ``system`` -- A system of polynomials in ``d`` variables
+    * ``u_`` -- Variable not contained in the variables in system
+    * ``vs`` -- Variables of the system
+    * ``return_linear_form`` -- (Optional) Whether or not to return the separating
+      linear form used by msolve.
+
+    OUTPUT:
+
+    A polynomial ``P`` and ``d`` polynomials ``Q1, ..., Q_d`` such
+    that ``z_i = Q_i(u)/P'(u)`` for ``u`` ranging over the roots of ``P`` or
+    -1, [] if the system has no complex solutions.
+    """
     result = get_parametrization(vs, system)
+    if result[0] > 0:
+        raise ACSVException(
+            "Issue with msolve parametrization - system does not have finitely many solutions"
+        )
+    elif result[0] == -1:
+        return -1, []
     _, nvars, _, msvars, form, param = result[1]
 
     # msolve may reorder the variables, so order them back

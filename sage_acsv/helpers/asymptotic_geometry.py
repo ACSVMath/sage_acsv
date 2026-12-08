@@ -6,11 +6,12 @@ from sage.modules.free_module_element import vector
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
+from sage.rings.real_mpfi import RealIntervalField
 from sage.symbolic.ring import SR
 from sage_acsv.data.exceptions import ACSVException
 
-def compute_implicit_hessian(Hs, vs, r, subs):
-    r"""Compute the Hessian of an implicitly defined function.
+def _compute_implicit_hessian_symbolic(Hs, vs, r):
+    r"""Compute the symbolic Hessian of an implicitly defined function.
 
     Given a transverse intersection point `w` in `H_1(w),\dots,H_s(w)=0`, we can parametrize `V(H_1,\dots,H_s)`
     near `w` by writing `z_{d-s+j} = g_j(z_1,\dots,z_{d-s})`.
@@ -23,7 +24,6 @@ def compute_implicit_hessian(Hs, vs, r, subs):
     * ``Hs`` -- A list of polynomials `H`
     * ``vs`` -- A list of variables in the equation
     * ``r`` -- A direction vector
-    * ``subs`` -- a dictionary ``{v_i: w_i}`` defining the point w
 
     OUTPUT:
 
@@ -45,8 +45,6 @@ def compute_implicit_hessian(Hs, vs, r, subs):
     d = len(vs)
     s = len(Hs)
     Hs, vs = [SR(H) for H in Hs], [SR(v) for v in vs]
-    if subs:
-        subs = {SR(v): val for v, val in subs.items()}
     dHdg = matrix([[H.derivative(v) for v in vs[d - s:]] for H in Hs])
     dHdv = matrix([[H.derivative(v) for v in vs[:d - s]] for H in Hs])
     dgdv = -dHdg.inverse() * dHdv
@@ -107,10 +105,103 @@ def compute_implicit_hessian(Hs, vs, r, subs):
             for j in range(d - s)
         ]
     )
-    if subs:
-        return Hess.subs(subs)
 
     return Hess
+
+def compute_implicit_hessian(Hs, vs, r, subs=None):
+    r"""Compute the Hessian of an implicitly defined function.
+
+    Given a transverse intersection point `w` in `H_1(w),\dots,H_s(w)=0`, we can parametrize `V(H_1,\dots,H_s)`
+    near `w` by writing `z_{d-s+j} = g_j(z_1,\dots,z_{d-s})`.
+
+    Let `h(\theta_1,\dots,\theta_{d-s}) = \sum_{j=1}^s r_{d-s+j}\log g_j({w_1 \exp(i\theta_1) \dots w_{d-s} \exp(i\theta_{d-s})})`.
+    This function returns the Hessian of `h`.
+
+    INPUT:
+
+    * ``Hs`` -- A list of polynomials `H`
+    * ``vs`` -- A list of variables in the equation
+    * ``r`` -- A direction vector
+    * ``subs`` -- (Optional) A dictionary ``{v_i: w_i}`` defining the point w
+
+    OUTPUT:
+
+    The Hessian of the implicitly defined function `h` defined above.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.helpers import compute_implicit_hessian
+        sage: R.<x,y,z,w> = PolynomialRing(QQ,4)
+        sage: Hs = [
+        ....:     z^2+z*w+x*y-4,
+        ....:     w^3+z*x-y
+        ....: ]
+        sage: compute_implicit_hessian(Hs, [x,y,z,w], [1,1,1,1], {x:1,y:1,z:1,w:1})
+        [21/32     0]
+        [    0   7/8]
+    """
+    if not subs:
+        return _compute_implicit_hessian_symbolic(Hs, vs, r)
+    d = len(vs)
+    s = len(Hs)
+    apply_subs = lambda f: f.subs(subs)
+    dHdg = matrix([[apply_subs(H.derivative(v)) for v in vs[d-s:]] for H in Hs])
+    dHdg_inv = dHdg.inverse()
+    dgdv = -dHdg_inv * matrix([[apply_subs(H.derivative(v)) for v in vs[:d-s]] for H in Hs])
+    second = {}
+    for i in range(d-s):
+        for j in range(d-s):
+            rhs = vector([apply_subs(H.derivative(vs[i]).derivative(vs[j])) for H in Hs])
+            rhs += matrix(
+                [
+                    [apply_subs(H.derivative(vs[i]).derivative(g)) for g in vs[d-s:]]
+                    for H in Hs
+                ]
+            ) * dgdv.column(j)
+            rhs += matrix(
+                [
+                    [apply_subs(H.derivative(g).derivative(vs[j])) for g in vs[d-s:]]
+                    for H in Hs
+                ]
+            ) * dgdv.column(i)
+            rhs += vector(
+                [
+                    dgdv.column(i)
+                    * matrix(
+                        [
+                            [
+                                apply_subs(H.derivative(g1).derivative(g2))
+                                for g1 in vs[d-s:]
+                            ]
+                            for g2 in vs[d-s:]
+                        ]
+                    )
+                    * dgdv.column(j)
+                    for H in Hs
+                ]
+            )
+            second[i, j] = -dHdg_inv * rhs
+    p = [subs[v] for v in vs]
+    return matrix(
+        [
+            [
+                sum(
+                    (
+                        r[k]
+                        * (
+                            -p[i] * p[j] * second[i, j][k - (d-s)] * p[k]
+                            - (i == j) * dgdv[k - (d-s), j] * p[k] * p[i]
+                            + p[i] * p[j] * dgdv[k - (d-s), i] * dgdv[k - (d-s), j]
+                        )
+                        / p[k] ** 2
+                        for k in range(d-s, d)
+                    )
+                )
+                for i in range(d-s)
+            ]
+            for j in range(d-s)
+        ]
+    )
 
 
 def compute_square_root_determinant_of_hessian(hessian):
@@ -156,10 +247,20 @@ def compute_square_root_determinant_of_hessian(hessian):
     # The sqrt function in Sage computes the principal branch by default
     sqrt_prod = QQbar(prod(ev.sqrt() ** m for (ev, m) in eigenvalues_with_multiplicity))
 
-    if sqrt_det.real().sign() == sqrt_prod.real().sign() and sqrt_det.imag().sign() == sqrt_prod.imag().sign():
+    ratio = (sqrt_det/sqrt_prod).real()
+    prec = 32
+    RIF = RealIntervalField(prec)
+    # The ratio should only ever be +/- 1
+    while ratio.interval_fast(RIF).absolute_diameter() >= 2:
+        prec *= 2
+        RIF = RealIntervalField(prec)
+
+    if 1 in RIF(ratio):
         return sqrt_det
-    else:
+    elif -1 in RIF(ratio):
         return -sqrt_det
+    else:
+        raise ACSVException("Issue computing sign of hessian determinant - this should never happen.")
 
 
 def transverse_leading_normalization(Hs, vs, r, cp):
@@ -265,8 +366,10 @@ def transverse_leading_normalization(Hs, vs, r, cp):
     return prod(-tau for tau in taus) * Gamma.determinant().abs()
 
 
-def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
-    r"""Determines if a minimal critical point ``pt`` such that the singular
+def is_contributing(
+    vs, pt, r, factors, c, allow_boundary=False, orient_by_origin=False
+) -> bool:
+    r"""Determines if a critical point ``pt`` such that the singular
     variety has transverse square-free factorization
     is contributing; that is, whether `r` is in the interior
     of the scaled log-normal cone of ``factors`` at ``pt``
@@ -280,6 +383,15 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
     * ``c`` -- The co-dimension of the intersection of factors
     * ``allow_boundary`` -- Whether or not to allow 'non-generic' directions, where the critical
       point lies on the boundary of the normal cone.
+    * ``orient_by_origin`` -- (Optional) Determine how to orient the log-normal of each factor.
+      If ``False`` (the default), each log-normal is scaled so that its first nonzero
+      coordinate is `1`. This is the outward orientation when ``pt`` is minimal, because
+      then all coordinates of a log-normal have the same sign. If ``True``, the log-normal
+      is `-\nabla_{\log} f(pt) / f(0)`, the lognormal vector of the hyperplane
+      `f/f(0) = 1 - b \cdot z` in the sense of Baryshnikov, Melczer and Pemantle. This
+      orientation does not depend on the variable order or on rescaling the factors,
+      and it is needed for points that are not minimal, such as the contributing points
+      of non-combinatorial hyperplane arrangements.
 
     OUTPUT:
 
@@ -294,6 +406,22 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
         sage: is_contributing([x, y], [1, 1], [1, 1], [1-(2*x+y)/3,1-(3*x+y)/4], 2)
         False
 
+    The lines `1 - x/3 - 2y/3` and `1 - 2x/3 + y/3` meet at the non-minimal point
+    `(9/5, 3/5)`, where `(1, 1) = 7/3 \cdot (3/5, 2/5) - 1/3 \cdot (6/5, -1/5)` in terms
+    of their lognormal vectors. The negative weight means the point does not contribute.
+    Scaling each log-normal by its first coordinate instead makes the answer depend on
+    the variable order::
+
+        sage: Hs = [1 - x/3 - 2*y/3, 1 - 2*x/3 + y/3]
+        sage: is_contributing([x, y], [9/5, 3/5], [1, 1], Hs, 2, orient_by_origin=True)
+        False
+        sage: is_contributing([y, x], [3/5, 9/5], [1, 1], Hs, 2, orient_by_origin=True)
+        False
+        sage: is_contributing([x, y], [9/5, 3/5], [1, 1], Hs, 2)
+        False
+        sage: is_contributing([y, x], [3/5, 9/5], [1, 1], Hs, 2)
+        True
+
     """
     critical_subs = {v: point for v, point in zip(vs, pt)}
     # Compute irreducible components of H that contain the point
@@ -304,31 +432,54 @@ def is_contributing(vs, pt, r, factors, c, allow_boundary=False) -> bool:
                 f"Critical point {pt} lies in non-smooth part of component {f}"
             )
 
-    vkjs = []
-    for f in vanishing_factors:
-        for v in vs:
-            if f.derivative(v).subs(critical_subs) != 0:
-                vkjs.append(v)
-                break
-        else:
-            # In theory this shouldn't ever happen, now that we check the condition before
-            raise ACSVException(
-                f"All partials of component {vanishing_factors} vanish at point {pt}"
-            )
-
-    normals = matrix(
-        list(
-            [
-                AA(
-                    f.derivative(v).subs(critical_subs)
-                    * critical_subs[v]
-                    / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
+    # For non-minimal points, naive normalization can lead to a change in orientation. We determine
+    # orientation prior to any normalization.
+    if orient_by_origin:
+        origin = {v: 0 for v in vs}
+        normal_rows = []
+        for f in vanishing_factors:
+            f_at_origin = f.subs(origin)
+            if f_at_origin == 0:
+                raise ACSVException(
+                    f"Cannot orient the log-normal of {f}, which vanishes at the origin."
                 )
-                for v in vs
-            ]
-            for vkj, f in zip(vkjs, vanishing_factors)
+            normal_rows.append(
+                [
+                    AA(
+                        -critical_subs[v]
+                        * f.derivative(v).subs(critical_subs)
+                        / f_at_origin
+                    )
+                    for v in vs
+                ]
+            )
+        normals = matrix(normal_rows)
+    else:
+        vkjs = []
+        for f in vanishing_factors:
+            for v in vs:
+                if f.derivative(v).subs(critical_subs) != 0:
+                    vkjs.append(v)
+                    break
+            else:
+                # In theory this shouldn't ever happen, now that we check the condition before
+                raise ACSVException(
+                    f"All partials of component {vanishing_factors} vanish at point {pt}"
+                )
+
+        normals = matrix(
+            list(
+                [
+                    AA(
+                        f.derivative(v).subs(critical_subs)
+                        * critical_subs[v]
+                        / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
+                    )
+                    for v in vs
+                ]
+                for vkj, f in zip(vkjs, vanishing_factors)
+            )
         )
-    )
 
     polytope = Polyhedron(rays=normals)
     if r not in polytope:
