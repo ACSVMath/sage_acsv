@@ -77,3 +77,19 @@ def compute_radical(ideal):
             return macaulay2_backend.compute_radical(ideal)
         case _:
             return default_backend.compute_radical(ideal)
+
+def compute_dimension(ideal):
+    """Return the dimension of an ideal.
+
+    Delegates the computation to the backend set in
+    :class:`.ACSVSettings`.
+
+    INPUT:
+
+    * ``ideal`` - A polynomial ideal
+    """
+    match ACSVSettings.get_default_groebner_backend():
+        case ACSVSettings.Groebner.MACAULAY2:
+            return macaulay2_backend.compute_dimension(ideal)
+        case _:
+            return default_backend.compute_dimension(ideal)

@@ -89,3 +89,26 @@ def compute_radical(ideal):
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()
     return m2.radical(ideal).sage().apply_morphism(inv)
+
+
+def compute_dimension(ideal):
+    """Return the dimension of an ideal, computed via Macaulay2.
+
+    INPUT:
+
+    * ``ideal`` - A polynomial ideal
+
+    EXAMPLES::
+
+        sage: # optional -- macaulay2
+        sage: from sage_acsv.backends.macaulay2 import *
+        sage: R = PolynomialRing(QQ, 'x,y')
+        sage: x,y = R.gens()
+        sage: id = R.ideal([y*y,(x-5)**2])
+        sage: compute_dimension(id)
+        0
+    """
+    mor, _ = _construct_m2_morphisms(ideal)
+    ideal = ideal.apply_morphism(mor)
+    m2 = ACSVSettings.get_macaulay2()
+    return m2.dim(ideal).sage()

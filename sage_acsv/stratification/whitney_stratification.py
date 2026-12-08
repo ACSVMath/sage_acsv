@@ -8,6 +8,7 @@ from sage.rings.rational_field import QQ
 from sage.schemes.projective.projective_space import ProjectiveSpace
 
 from sage_acsv.groebner.functions import (
+    compute_dimension,
     compute_primary_decomposition,
     compute_groebner_basis,
     compute_saturation,
@@ -36,7 +37,7 @@ def decompose_variety(Y, X, P, R, RZ):
     r"""Given varieties `X` and `Y`, return the points in `Y` that fail
     Whitney's condition `B` with respect to `X`.
     """
-    d = Y.dimension()
+    d = compute_dimension(Y)
     Ys = [P.subscheme(1) for _ in range(d + 1)]
     Ys[-1] = Y
 
@@ -47,8 +48,8 @@ def decompose_variety(Y, X, P, R, RZ):
             [v for v in RZ.gens() if v not in R.gens()]
         ).change_ring(R)
         W = P.subscheme(K)
-        if W.dimension() < Y.dimension():
-            i = W.dimension()
+        if compute_dimension(W) < compute_dimension(Y):
+            i = compute_dimension(W)
             Ys[i] = Ys[i].union(W)
     return Ys
 
@@ -72,7 +73,7 @@ def whitney_stratification_projective(X, P):
     """
     X = P.subscheme(compute_radical(X.defining_ideal()))
     vs = P.gens()
-    k = X.dimension()
+    k = compute_dimension(X)
 
     R = P.gens()[0].parent()
     RZ = PolynomialRing(R, ["t%d" % i for i in range(len(vs))])
@@ -81,16 +82,16 @@ def whitney_stratification_projective(X, P):
     Xs = [P.subscheme(1) for _ in range(k + 1)]
     Xs[-1] = X
     X_sing = X.intersection(P.subscheme(X.Jacobian()))
-    mu = X_sing.dimension()
+    mu = compute_dimension(X_sing)
 
     for IZ in compute_primary_decomposition(X_sing.defining_ideal()):
         Z = P.subscheme(IZ)
-        i = Z.dimension()
+        i = compute_dimension(Z)
         Xs[i] = Xs[i].union(Z)
 
     for d in range(mu + 1)[::-1]:
         Xd = Xs[d]
-        if Xd.dimension() < d:
+        if compute_dimension(Xd) < d:
             continue
         Xs = merge_stratifications(Xs, decompose_variety(Xd, X, P, R, RZ))
         Xs = merge_stratifications(Xs, whitney_stratification_projective(Xd, P))
@@ -124,15 +125,16 @@ def whitney_stratification(IX, R):
     """
     vs = R.gens()
     d = len(vs)
+
     # Check if IX = V(H) and H factors smoothly
     # if so, the whitney stratification is just the intersection
     # of subsets of the components
     if len(IX.gens()) == 1:
         factors = [fm[0] for fm in IX.gens()[0].factor()]
         if all(
-            Ideal(
+            compute_dimension(Ideal(
                 fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
-            ).dimension()
+            ))
             < 0
             for fs in Combinations(factors)
             if len(fs) >= 1
@@ -142,7 +144,7 @@ def whitney_stratification(IX, R):
             for k in reversed(range(1, d)):
                 Jac = matrix([[f.derivative(v) for v in vs] for f in strat[k].gens()])
                 sing = compute_radical(Ideal(Jac.minors(d - k) + strat[k].gens()))
-                for i in range(max(sing.dimension(), 0), k):
+                for i in range(max(compute_dimension(sing), 0), k):
                     strat[i] = compute_radical(sing.intersection(strat[i]))
             return strat
 
@@ -158,7 +160,7 @@ def whitney_stratification(IX, R):
     for stratum in proj_strat:
         for Id in compute_primary_decomposition(stratum.defining_ideal()):
             newId = Id.subs({z0: 1}).change_ring(R)
-            for k in range(newId.dimension(), len(strat)):
+            for k in range(compute_dimension(newId), len(strat)):
                 strat[k] = compute_radical(strat[k].intersection(newId))
 
     return strat

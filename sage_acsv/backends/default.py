@@ -27,3 +27,12 @@ def compute_radical(ideal):
     * ``ideal`` - A polynomial ideal
     """
     return ideal.radical()
+
+def compute_dimension(ideal):
+    """Return the dimension of an ideal.
+
+    INPUT:
+
+    * ``ideal`` - A polynomial ideal
+    """
+    return ideal.dimension()
