@@ -121,6 +121,7 @@ from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
+from sage_acsv.groebner.functions import compute_dimension
 
 from .contributions import (
     PointsStrategy,
@@ -543,7 +544,7 @@ def diagonal_asymptotics_combinatorial(
         raise ValueError("Denominator vanishes at 0.")
 
     H_sing = Ideal([R(H)] + [R(H.derivative(v)) for v in vs])
-    if H_sing.dimension() < 0:
+    if compute_dimension(H_sing) < 0:
         return _diagonal_asymptotics_combinatorial_smooth(
             G,
             H,

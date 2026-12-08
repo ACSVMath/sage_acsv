@@ -12,3 +12,12 @@ class ACSVException(Exception):
     @property
     def retry(self):
         return self._retry
+
+class JuliaBackendError(ACSVException):
+    """Raised when the Julia backend cannot be used because juliacall, Julia,
+    or a required Julia package is missing or cannot be started.
+    """
+
+class MSolveInputError(ACSVException):
+    """Raised when msolve fails to parse an input due to input size or formatting.
+    """

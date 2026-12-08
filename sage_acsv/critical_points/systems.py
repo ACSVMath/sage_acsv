@@ -9,7 +9,7 @@ from sage_acsv.helpers import (
     ACSVException,
 )
 from sage_acsv.debug import Timer
-from sage_acsv.stratification.logarithmic_stratification import logarithmic_syzygys
+from sage_acsv.stratification.logarithmic_stratification import logarithmic_syzygys, meets_rank_criterion
 from sage_acsv.whitney import whitney_stratification
 from sage_acsv.groebner.functions import compute_primary_decomposition, compute_saturation
 
@@ -40,7 +40,10 @@ def build_logarithmic_critical_point_system(
     # Passing the number of variables keeps the ring multivariate for d = 1,
     # which the Singular syzygy computation requires.
     pure_H = PolynomialRing(QQ, vs, d)
-    A = logarithmic_syzygys(Ideal(pure_H(H))).change_ring(R)
+    A = logarithmic_syzygys(Ideal(pure_H(H)))
+    if not meets_rank_criterion(Ideal(pure_H(H)), A):
+        raise ACSVException("Logarithmic system invalid -- rank condition not met.")
+    A = A.change_ring(R)
 
     system = [
         H, m*lambda_ - 1
