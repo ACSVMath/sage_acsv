@@ -134,7 +134,7 @@ def build_stratified_critical_point_systems(
 def build_smooth_critical_point_system(
         problem: CriticalPointProblem
 ) -> list[object]:
-    r"""Builds a suingle critical point system for smooth `V(H)`.
+    r"""Builds a single critical point system for smooth `V(H)`.
 
     INPUT:
 

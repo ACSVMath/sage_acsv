@@ -185,8 +185,8 @@ def _compute_asymptotic_contributions_at_points(
     INPUT:
 
     * ``G, H`` -- Polynomials `d` variables.
-    * ``vs`` -- a list of `d` variables
-    * ``r`` -- (Optional) Length ``d`` vector of positive integers
+    * ``vs`` -- a list of `d` variables.
+    * ``r`` -- (Optional) Length ``d`` vector of algebraic numbers (typically integers).
     * ``minimal_contributing_points`` -- A list of ``d``-tuples of algebraic numbers
     * ``next_contributing_points`` -- A list of ``d``-tuples of algebraic numbers
     * ``expansion_precision`` -- (Optional) A positive integer value. This is the number
