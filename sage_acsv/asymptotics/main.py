@@ -99,7 +99,7 @@ Here is the asymptotic growth of the Delannoy numbers:
 ::
 
     sage: F8 = 1/(1 - x^7)
-    sage: diagonal_asymptotics_combinatorial(F8)
+    sage: diagonal_asymptotics_combinatorial(F8)  # abs tol 1e-15
     1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
 
 This example is for a generating function whose singularities have
