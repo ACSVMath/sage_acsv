@@ -6,7 +6,7 @@ import subprocess
 
 from sage.misc.sage_eval import sage_eval
 from sage.features.msolve import msolve
-from sage_acsv.helpers import ACSVException
+from sage_acsv.data.exceptions import ACSVException, MSolveInputError
 
 def _parse_parametrization_output(output):
     r"""Parse the raw output printed by ``msolve -P 2`` on its standard
@@ -69,7 +69,13 @@ def get_parametrization(vs, system):
     finally:
         os.unlink(msolve_in.name)
 
-    msolve_out.check_returncode()
+    try:
+        msolve_out.check_returncode()
+    except subprocess.CalledProcessError as exc:
+        detail = (msolve_out.stderr or "").strip()
+        if "too large input integers" not in detail.casefold():
+            raise
+        raise MSolveInputError(f"msolve rejected the input: {detail}") from exc
 
     result = _parse_parametrization_output(msolve_out.stdout)
 

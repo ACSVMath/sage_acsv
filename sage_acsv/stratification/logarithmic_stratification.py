@@ -6,6 +6,7 @@ from sage.matrix.special import block_diagonal_matrix
 from sage.rings.ideal import Ideal
 
 from sage_acsv.data.exceptions import ACSVException
+from sage_acsv.groebner.functions import compute_dimension, compute_radical
 
 def logarithmic_syzygys(IX):
     r"""Computes the syzygy matrix whose rows are coordinates of a logarithmic vector field
@@ -39,7 +40,7 @@ def logarithmic_syzygys(IX):
     syz = matrix(R, singular_function("syz")(M))
     return syz.matrix_from_columns(range(R.ngens()))
 
-def meets_rank_criterion(IX):
+def meets_rank_criterion(IX, A = None):
     r"""Determines if the variety determined by the ideal ``IX`` meets the rank criterion.
 
     The rank criterion states that for every point `p` in the variety `X` defined by ``IX``,
@@ -52,6 +53,7 @@ def meets_rank_criterion(IX):
     INPUT:
 
     * ``IX`` -- An ideal representation of the algebraic variety `X`.
+    * ``A`` -- (Optional) The logarithmic syzygy matrix.
 
     OUTPUT:
 
@@ -65,17 +67,18 @@ def meets_rank_criterion(IX):
         sage: meets_rank_criterion(IX)
         True
     """
-    A = logarithmic_syzygys(IX)
+    if A is None:
+        A = logarithmic_syzygys(IX)
     R = IX.ring()
-    IX = IX.radical()
+    IX = compute_radical(IX)
     for k in range(R.ngens()):
         ID_k = Ideal(IX.gens() + A.minors(k+1))
-        if ID_k.dimension() > k:
+        if compute_dimension(ID_k) > k:
             return False
 
     return True
 
-def logarithmic_stratification(IX):
+def logarithmic_stratification(IX, A = None):
     r"""Computes a logarithmic stratification of the variety determined by the ideal ``IX``, assuming
     it meets the rank criterion.
 
@@ -85,6 +88,7 @@ def logarithmic_stratification(IX):
     INPUT:
 
     * ``IX`` -- An ideal representation of the algebraic variety `X`.
+    * ``A`` -- (Optional) The logarithmic syzygy matrix.
 
     OUTPUT:
 
@@ -101,9 +105,10 @@ def logarithmic_stratification(IX):
          Ideal (z^3 - x*y) of Multivariate Polynomial Ring in x, y, z over Rational Field]
     """
     R = IX.ring()
-    IX = IX.radical()
-    A = logarithmic_syzygys(IX)
+    IX = compute_radical(IX)
+    if A is None:
+        A = logarithmic_syzygys(IX)
     if not meets_rank_criterion(IX):
         raise ACSVException("Cannot compute logarithmic stratification - rank condition not met.")
 
-    return [Ideal(IX.gens() + A.minors(k+1)).radical() for k in range(R.ngens())]
+    return [compute_radical(Ideal(IX.gens() + A.minors(k+1))) for k in range(R.ngens())]

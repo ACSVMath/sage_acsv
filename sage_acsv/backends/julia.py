@@ -67,7 +67,7 @@ import os
 import shutil
 import sys
 
-from sage_acsv.data.exceptions import ACSVException
+from sage_acsv.data.exceptions import JuliaBackendError
 
 # Name and UUID of the RationalUnivariateRepresentation and Nemo Julia package.
 RUR_PACKAGE = ("RationalUnivariateRepresentation", "17246082-4fa7-4287-87d4-6a5617fca855")
@@ -85,12 +85,6 @@ _SS_ONSTACK = 1
 # ``__sigreturn`` style that clears the kernel's per-thread on-alt-stack flag
 # (``UC_RESET_ALT_STACK = 0x80000000`` in libplatform), as a signed C int.
 _UC_RESET_ALT_STACK = -0x80000000
-
-
-class JuliaBackendError(ACSVException):
-    """Raised when the Julia backend cannot be used because juliacall, Julia,
-    or a required Julia package is missing or cannot be started.
-    """
 
 
 def _get_darwin_sigaltstack_api():

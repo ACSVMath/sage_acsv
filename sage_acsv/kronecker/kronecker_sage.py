@@ -10,7 +10,7 @@ from sage.rings.rational_field import QQ
 from sage_acsv.helpers import ACSVException
 from sage_acsv.helpers.utils import _generate_linear_form
 from sage_acsv.debug import acsv_logger
-from sage_acsv.groebner.functions import compute_groebner_basis, compute_radical
+from sage_acsv.groebner.functions import compute_dimension, compute_groebner_basis, compute_radical
 
 
 def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_linear_form=False):
@@ -70,7 +70,7 @@ def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_line
             "Trouble computing Groebner basis. System may be too large."
         )
 
-    dim = ideal.dimension()
+    dim = compute_dimension(ideal)
     if dim == -1:
         return -1, []
     elif dim > 0:
