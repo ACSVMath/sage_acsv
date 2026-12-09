@@ -251,7 +251,9 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     if r is None:
         r = [ZZ.one() for _ in range(d)]
 
-    Hs = [f for f, _ in H.change_ring(QQbar).factor()]
+    H = H.change_ring(QQbar)
+    vs = [v.change_ring(QQbar) for v in vs]
+    Hs = [f for f, _ in H.factor()]
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):

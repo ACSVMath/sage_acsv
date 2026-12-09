@@ -130,6 +130,11 @@ def compute_asymptotics_at_points(
         sage: c3 == c1^3  # long time
         True
 
+    The asymptotic ring cannot represent exponentially smaller error, so we indicate this using `O(n^{-10000})`.
+
+        sage: compute_asymptotics_at_points(1/((3-2*x-y)*(3-x-2*y)), [(1,1)])
+        1/3 + O(n^(-10000))
+
     """
     if isinstance(r, dict):
         r = _dict_to_variable_order(F, r)
