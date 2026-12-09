@@ -342,11 +342,7 @@ def _compute_asymptotics_at_points_transverse(
         vs, r, cp = _find_parametrizing_order(factors, vs, r, cp)
 
         local_strategy = None
-        if s == 1 and sum(multiplicities) == 1:
-            local_strategy = LocalPointStrategy.SMOOTH
-        elif all(p == 1 for p in multiplicities) and s != d:
-            local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
-        elif s == d and all(f.degree() == 1 for f in factors):
+        if s == d and all(f.degree() == 1 for f in factors):
             local_strategy = LocalPointStrategy.HYPERPLANE_COMPLETE
         elif s == d and unit * prod(
             f**m for f, m in zip(factors, multiplicities)
@@ -354,6 +350,10 @@ def _compute_asymptotics_at_points_transverse(
             # Exact polynomial factors (not truncated local series), so the local
             # residue can be computed exactly.
             local_strategy = LocalPointStrategy.COMPLETE_INTERSECTION
+        elif s == 1 and sum(multiplicities) == 1:
+            local_strategy = LocalPointStrategy.SMOOTH
+        elif all(p == 1 for p in multiplicities) and s != d:
+            local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
         else:
             local_strategy = LocalPointStrategy.TRANSVERSE_HIGHER_ORDER
 
