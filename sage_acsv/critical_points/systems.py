@@ -79,6 +79,8 @@ def build_stratified_critical_point_systems(
     timer = Timer()
 
     H = problem.H_polynomial
+    H = H.parent().prod(f for f, _ in H.factor())
+    # Use H in top-stratum equations, derivatives and smoothness saturation.
     vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
     r_polys = problem.r_polynomials
     R = vs[0].parent()

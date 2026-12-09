@@ -161,16 +161,23 @@ def _find_contributing_points_combinatorial(
         r_variable_values=r_variable_values
     )
 
-    try:
-        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
-        critical_points_by_stratum, pos_minimals_by_stratum = solve_logarithmic_critical_point_problem(
-            problem, u_, linear_form,
-            critical_point_system, 
-            syzygy_matrix, 
-            filter_by_stratum=True, 
-            filter_pos_minimal=True
-        )
-    except ACSVException:
+    success = False
+    if whitney_strat is None:
+        try:
+            syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+            critical_points_by_stratum, pos_minimals_by_stratum = solve_logarithmic_critical_point_problem(
+                problem, u_, linear_form,
+                critical_point_system,
+                syzygy_matrix,
+                filter_by_stratum=True,
+                filter_pos_minimal=True
+            )
+            success = True
+        except ACSVException:
+            pass
+
+    # Use stratified system only if whitney strat is provided or logarithmic method fails
+    if not success:
         critical_point_systems = build_stratified_critical_point_systems(
             problem, whitney_strat
         )
@@ -466,16 +473,23 @@ def minimal_critical_points_combinatorial(
         r_variable_values=r_variable_values
     )
 
-    try:
-        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
-        critical_points, pos_minimals = solve_logarithmic_critical_point_problem(
-            problem, u_, linear_form,
-            critical_point_system, 
-            syzygy_matrix, 
-            filter_by_stratum=False, 
-            filter_pos_minimal=True
-        )
-    except ACSVException:
+    success = False
+    if whitney_strat is None:
+        try:
+            syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+            critical_points, pos_minimals = solve_logarithmic_critical_point_problem(
+                problem, u_, linear_form,
+                critical_point_system,
+                syzygy_matrix,
+                filter_by_stratum=False,
+                filter_pos_minimal=True
+            )
+            success = True
+        except ACSVException:
+            pass
+
+    # Use stratified system only if whitney strat is provided or logarithmic method fails
+    if not success:
         critical_point_systems = build_stratified_critical_point_systems(
             problem, whitney_strat
         )
@@ -570,16 +584,23 @@ def critical_points(F, r=None, linear_form=None, whitney_strat=None):
         r_variable_values=r_variable_values
     )
 
-    try:
-        syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
-        critical_points = solve_logarithmic_critical_point_problem(
-            problem, u_, linear_form,
-            critical_point_system, 
-            syzygy_matrix, 
-            filter_by_stratum=False, 
-            filter_pos_minimal=False
-        )
-    except ACSVException:
+    success = False
+    if whitney_strat is None:
+        try:
+            syzygy_matrix, critical_point_system = build_logarithmic_critical_point_system(problem)
+            critical_points = solve_logarithmic_critical_point_problem(
+                problem, u_, linear_form,
+                critical_point_system,
+                syzygy_matrix,
+                filter_by_stratum=False,
+                filter_pos_minimal=False
+            )
+            success = True
+        except ACSVException:
+            pass
+
+    # Use stratified system only if whitney strat is provided or logarithmic method fails
+    if not success:
         critical_point_systems = build_stratified_critical_point_systems(
             problem, whitney_strat
         )
