@@ -56,8 +56,8 @@ explicitly known algebraic numbers. We can use the
 ::
 
     sage: coefs = get_expansion_terms(apery_expansion); coefs
-    [Term(coefficient=1.225275868941647?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-3/2),
-     Term(coefficient=-0.5128314911970734?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-5/2)]
+    [Term(coefficient=1.225275868941647?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-3/2, tail=False),
+     Term(coefficient=-0.5128314911970734?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-5/2, tail=False)]
     sage: coefs[0].coefficient.radical_expression()
     1/4*sqrt(17/2*sqrt(2) + 12)
     sage: coefs[0].base.radical_expression()
@@ -414,7 +414,7 @@ def diagonal_asymptotics_combinatorial(
         sage: from sage_acsv import get_expansion_terms
         sage: growth_symbolic = diagonal_asymptotics_combinatorial(1/(1 - x - y), output_format="asymptotic")
         sage: growth_terms = diagonal_asymptotics_combinatorial(1/(1 - x - y), output_format="terms"); growth_terms
-        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2)]
+        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, tail=False)]
         sage: get_expansion_terms(growth_symbolic) == growth_terms
         True
 

@@ -8,6 +8,7 @@ from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 from sage.symbolic.constants import pi
+from sage.symbolic.operators import add_vararg
 from sage.symbolic.ring import SR
 
 from .data import ClassifiedPoint, LocalPointStrategy
@@ -310,7 +311,7 @@ def _compute_asymptotics_at_points_transverse(
     d = len(vs)
 
     strip_error = False
-    cps_data = []
+    cps_data: list[ClassifiedPoint] = []
     vs_copy, r_copy = copy(vs), copy(r)
     for cp in contributing_points:
         vs, r = copy(vs_copy), copy(r_copy)
@@ -361,7 +362,11 @@ def _compute_asymptotics_at_points_transverse(
                 substitutions=subs_dict,
                 unit=unit,
                 factors=factors,
-                multiplicities=multiplicities
+                multiplicities=multiplicities,
+                local_precision= (
+                    1 if local_strategy == LocalPointStrategy.TRANSVERSE_HIGHER_ORDER 
+                    else expansion_precision
+                )
             )
         )
 
@@ -369,9 +374,9 @@ def _compute_asymptotics_at_points_transverse(
         data.strategy == LocalPointStrategy.TRANSVERSE_HIGHER_ORDER for data in cps_data
     ):
         acsv_logger.warning(
-            "Higher order expansions are not supported for non-simple poles. Defaulting to expansion_precision 1."
+            "Higher order expansions are not supported for non-simple poles. " \
+            "These points will have expansion_precision set to 1."
         )
-        expansion_precision = 1
 
     if all(
         hyperplane and
@@ -383,6 +388,7 @@ def _compute_asymptotics_at_points_transverse(
 
     terms = []
     vanishing_terms = []
+    error_degree = None
     for data in cps_data:
         s, r, vs, cp, subs_dict = (
             data.codimension, data.direction, data.variables, data.point, data.substitutions
@@ -397,17 +403,17 @@ def _compute_asymptotics_at_points_transverse(
         # like in the smooth case
         if data.strategy == LocalPointStrategy.SMOOTH:
             constant, expansion = _compute_contribution_of_smooth_point(
-                G, H, data, expansion_precision
+                G, H, data
             )
         # We now support higher order expansions for non-smooth non-complete intersections
         elif data.strategy == LocalPointStrategy.TRANSVERSE_SIMPLE:
             constant, expansion = _compute_contribution_of_simple_transverse_point(
-                G, data, expansion_precision
+                G, data
             )
         # When we have a complete intersection of hyperplanes, we know the degree of the polynomial expansion.
         elif data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
             constant, expansion, degree = _compute_contribution_of_complete_hyperplane_point(
-                G, data, expansion_precision
+                G, data
             )
             if degree is None:
                 vanishes_identically = True
@@ -417,7 +423,7 @@ def _compute_asymptotics_at_points_transverse(
         # vanishing leading coefficients lower the degree instead of hiding terms.
         elif data.strategy == LocalPointStrategy.COMPLETE_INTERSECTION:
             constant, expansion, degree = _compute_contribution_of_complete_intersection_point(
-                G, data, expansion_precision
+                G, data
             )
             if degree is None:
                 vanishes_identically = True
@@ -425,7 +431,7 @@ def _compute_asymptotics_at_points_transverse(
                 exponent = QQ(degree)
         else:
             constant, expansion = _compute_contribution_of_high_order_transverse_point(
-                G, data, expansion_precision
+                G, data
             )
 
         T = prod(SR(vs[i].subs(subs_dict)) ** r[i] for i in range(d))
@@ -438,11 +444,26 @@ def _compute_asymptotics_at_points_transverse(
         except (ValueError, TypeError):
             pass
 
-        term = Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
+        tail = False
+        if (
+            data.strategy in (LocalPointStrategy.COMPLETE_INTERSECTION, LocalPointStrategy.HYPERPLANE_COMPLETE)
+            and data.local_precision > sum(multiplicities) - d
+        ):
+            tail = True
+        term = Term(
+            constant*expansion,
+            (pi ** (s - d)).sqrt(),
+            base,
+            exponent,
+            tail
+        )
         if vanishes_identically:
             vanishing_terms.append(term)
         else:
             terms.append(term)
+
+        if not (tail or vanishes_identically):
+            error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
     # A point whose exact contribution vanishes identically adds nothing. If every point
     # vanishes, the asymptotics come from smaller exponential scales that are not
@@ -455,7 +476,7 @@ def _compute_asymptotics_at_points_transverse(
     return _format_output(
         terms,
         output_format,
-        expansion_precision,
+        error_degree,
         strip_error
     )
 
@@ -590,6 +611,7 @@ def _compute_asymptotics_at_points_smooth(
 
     # Compute constants at contributing singularities
     terms = []
+    error_degree = None
     for cp in contributing_points:
         subs_dict = {v: value for v, value in zip(vs, cp)}
         constant, expansion = _compute_contribution_of_smooth_point(
@@ -605,8 +627,8 @@ def _compute_asymptotics_at_points_smooth(
                 unit=1,
                 factors=[H],
                 multiplicities=[1],
-            ),
-            expansion_precision,
+                local_precision=expansion_precision
+            )
         )
         base = C.subs(subs_dict)
         try:
@@ -620,13 +642,33 @@ def _compute_asymptotics_at_points_smooth(
         terms.append(
             Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
         )
+        error_degree = max(error_degree, QQ(1-d)/2 - expansion_precision)
 
     timer.checkpoint("Final Asymptotics")
 
-    return _format_output(terms, output_format, expansion_precision)
+    return _format_output(terms, output_format, error_degree)
+
+def _truncate_symbolic(expr, degree, n):
+    r"""Helper function for truncating lower power terms of a symbolic series in `n` to a certain degree
+
+    INPUT: 
+
+    * ``expr`` -- A symbolic expression
+    * ``degree`` -- A rational number or ``None``
+    * ``n`` -- A symbolic variable
+    """
+    if degree is None:
+        return expr
+
+    if expr.operator() == add_vararg:
+        summands = expr.operands()
+        return sum(
+            s for s in summands if s.degree(n) > degree
+        )
+    return expr if expr.degree(n) > degree else 0
 
 
-def _format_output(terms, output_format, expansion_precision, strip_error=False):
+def _format_output(terms: list[Term], output_format, error_degree, strip_error=False):
     r"""
     Formats an asymptotic ``Term`` to the specified ``output_format``.
 
@@ -650,7 +692,9 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
             for term in terms
         ]
         if output_format == ACSVSettings.Output.SYMBOLIC:
-            result = sum([a**n * b * c * d for (a, b, c, d) in result])
+            result = sum(
+                [a**n * _truncate_symbolic(b * c * d, error_degree, n) for (a, b, c, d) in result]
+            )
 
     elif output_format == ACSVSettings.Output.TERMS:
         result = [term for term in terms]
@@ -658,7 +702,6 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
     elif output_format == ACSVSettings.Output.ASYMPTOTIC:
         AR = AsymptoticRing("QQbar^n * n^QQ", QQbar)
         n = AR.gen()
-        term = terms[0]
         try:
             result = sum(
                 [  # bug in AsymptoticRing requires splitting out modulus manually
@@ -667,7 +710,11 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
                     * abs(term.base) ** n
                     * _collapse_zero_part(term.base / abs(term.base)) ** n
                     * n**term.power
-                    + (abs(term.base) ** n * n ** (term.power - expansion_precision)).O()
+                    + (
+                        (abs(term.base) ** n * n ** error_degree).O() 
+                        if not term.tail else
+                        (abs(term.base) ** n * n ** (-10000)).O() # Use O(n^-10000) to indicate exponentially smaller error
+                    )
                     for term in terms
                 ], start = AR.zero()
             )
@@ -683,7 +730,11 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
                     * abs(term.base) ** n
                     * _collapse_zero_part(term.base / abs(term.base)) ** n
                     * n**term.power
-                    + (abs(term.base) ** n * n ** (term.power - expansion_precision)).O()
+                    + (
+                        (abs(term.base) ** n * n ** error_degree).O() 
+                        if not term.tail else 
+                        (abs(term.base) ** n * n ** (-10000)).O() # Use O(n^-10000) to indicate exponentially smaller error
+                    )
                     for term in terms
                 ], start = AR.zero()
             )
