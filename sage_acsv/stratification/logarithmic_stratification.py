@@ -55,6 +55,11 @@ def meets_rank_criterion(IX, A = None):
     * ``IX`` -- An ideal representation of the algebraic variety `X`.
     * ``A`` -- (Optional) The logarithmic syzygy matrix.
 
+    NOTE:
+
+    The optional ``A`` matrix is provided to prevent recomputation. This function will not
+    verify that it is a valid syzygy matrix for the ideal ``IX``.
+
     OUTPUT:
 
     A boolean.
@@ -93,6 +98,11 @@ def logarithmic_stratification(IX, A = None):
     OUTPUT:
 
     A list of ideals where the ``i``-th entry represent the `i`-dimensional stratum.
+
+    NOTE:
+
+    The optional ``A`` matrix is provided to prevent recomputation. This function will not
+    verify that it is a valid syzygy matrix for the ideal ``IX``.
 
     EXAMPLES::
 

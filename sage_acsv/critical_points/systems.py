@@ -92,7 +92,7 @@ def build_stratified_critical_point_systems(
     else:
         # Cast symbolic generators for provided stratification into the correct ring
         whitney_strat = [
-            prod([Ideal([pure_H(f) for f in comp]) for comp in stratum])
+            prod([Ideal([pure_H(f) for f in comp]) for comp in stratum]) if stratum else Ideal([pure_H.one()])
             for stratum in whitney_strat
         ]
     timer.checkpoint("Whitney Stratification")
