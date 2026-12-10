@@ -10,6 +10,7 @@ from sage.rings.rational_field import QQ
 from sage.symbolic.constants import pi
 from sage.symbolic.operators import add_vararg
 from sage.symbolic.ring import SR
+from sage_acsv.data.exceptions import ACSVException
 
 from .data import ClassifiedPoint, LocalPointStrategy
 from .point_contributions import (
@@ -344,9 +345,10 @@ def _compute_asymptotics_at_points_transverse(
         local_strategy = None
         if s == d and all(f.degree() == 1 for f in factors):
             local_strategy = LocalPointStrategy.HYPERPLANE_COMPLETE
-        elif s == d and unit * prod(
-            f**m for f, m in zip(factors, multiplicities)
-        ) == H:
+        elif s == d and (
+            unit * prod(f**m for f, m in zip(factors, multiplicities)) == H
+            or all(m == 1 for m in multiplicities)
+        ):
             # Exact polynomial factors (not truncated local series), so the local
             # residue can be computed exactly.
             local_strategy = LocalPointStrategy.COMPLETE_INTERSECTION
@@ -450,7 +452,7 @@ def _compute_asymptotics_at_points_transverse(
             pass
 
         tail = False
-        if (
+        if vanishes_identically or (
             data.strategy in (LocalPointStrategy.COMPLETE_INTERSECTION, LocalPointStrategy.HYPERPLANE_COMPLETE)
             and data.local_precision > sum(multiplicities) - d
         ):
@@ -467,7 +469,7 @@ def _compute_asymptotics_at_points_transverse(
         else:
             terms.append(term)
 
-        if not (tail or vanishes_identically):
+        if not tail:
             error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
     # A point whose exact contribution vanishes identically adds nothing. If every point
@@ -689,6 +691,9 @@ def _format_output(terms: list[Term], output_format, error_degree, strip_error=F
         output_format = ACSVSettings.get_default_output_format()
     else:
         output_format = ACSVSettings.Output(output_format)
+
+    if error_degree is None and any(not term.tail for term in terms):
+        raise ACSVException("Missing remainder degree for an unfinished expansion")
 
     if output_format in (ACSVSettings.Output.TUPLE, ACSVSettings.Output.SYMBOLIC):
         n = SR.var("n")
