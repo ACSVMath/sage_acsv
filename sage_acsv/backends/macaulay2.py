@@ -40,7 +40,7 @@ def compute_primary_decomposition(ideal):
     mor, inv = _construct_m2_morphisms(ideal)
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()
-    return iter(J.sage().apply_morphism(inv) for J in m2.decompose(ideal))
+    return iter(J.sage().apply_morphism(inv) for J in m2.primaryDecomposition(ideal))
 
 
 def compute_groebner_basis(ideal):
