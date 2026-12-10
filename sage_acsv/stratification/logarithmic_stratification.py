@@ -7,6 +7,7 @@ from sage.rings.ideal import Ideal
 
 from sage_acsv.data.exceptions import ACSVException
 from sage_acsv.groebner.functions import compute_dimension, compute_radical
+from sage_acsv.helpers.asymptotic_geometry import has_global_transverse_factorization
 
 def logarithmic_syzygys(IX):
     r"""Computes the syzygy matrix whose rows are coordinates of a logarithmic vector field
@@ -74,9 +75,20 @@ def meets_rank_criterion(IX, A = None):
     """
     if A is None:
         A = logarithmic_syzygys(IX)
+
     R = IX.ring()
+    upper_dim = R.ngens()
+    if len(IX.gens()) == 1:
+        H = IX.gens()[0].radical()
+        vs = H.variables()
+        if has_global_transverse_factorization(H, vs):
+            return True
+
+        Sing = Ideal([H] + list(H.gradient()))
+        upper_dim = max(0, compute_dimension(Sing))
+
     IX = compute_radical(IX)
-    for k in range(R.ngens()):
+    for k in range(upper_dim):
         ID_k = Ideal(IX.gens() + A.minors(k+1))
         if compute_dimension(ID_k) > k:
             return False
@@ -114,7 +126,10 @@ def logarithmic_stratification(IX, A = None):
          Ideal (z, y, x) of Multivariate Polynomial Ring in x, y, z over Rational Field,
          Ideal (z^3 - x*y) of Multivariate Polynomial Ring in x, y, z over Rational Field]
     """
+
     R = IX.ring()
+    if IX.is_zero():
+        return [Ideal(R.one()) for _ in range(R.ngens())] + [Ideal(R.zero())]
     IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)

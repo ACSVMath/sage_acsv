@@ -1,14 +1,17 @@
+from sage.combinat.combination import Combinations
 from sage.functions.generalized import kronecker_delta
 from sage.geometry.polyhedron.constructor import Polyhedron
 from sage.matrix.constructor import matrix
 from sage.misc.misc_c import prod
 from sage.modules.free_module_element import vector
+from sage.rings.ideal import Ideal
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 from sage.rings.real_mpfi import RealIntervalField
 from sage.symbolic.ring import SR
 from sage_acsv.data.exceptions import ACSVException
+from sage_acsv.groebner.functions import compute_dimension
 
 def _compute_implicit_hessian_symbolic(Hs, vs, r):
     r"""Compute the symbolic Hessian of an implicitly defined function.
@@ -572,3 +575,30 @@ def compute_hessian(H, variables, r, critical_point=None):
 
     hessian = matrix(hessian)
     return hessian
+
+
+def has_global_transverse_factorization(H, vs):
+    r"""Determines if `H` has a factorization over ``QQ`` that is everywhere
+    transverse over `V(H)`.
+
+    NOTE:
+
+    The restriction over ``QQ`` is due to Groebner basis computations being
+    infeasible over a non-rational field.
+
+    INPUT:
+
+    * ``H`` -- a polynomial
+    * ``vs`` -- variables appearing in `H`
+    """
+    H = H.change_ring(QQ)
+    vs = [v.change_ring(QQ) for v in vs]
+    factors = [f for f, _ in H.factor()]
+    return all(
+        compute_dimension(Ideal(
+            fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
+        ))
+        < 0
+        for fs in Combinations(factors)
+        if len(fs) >= 1
+    )

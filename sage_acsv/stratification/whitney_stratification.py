@@ -14,6 +14,7 @@ from sage_acsv.groebner.functions import (
     compute_saturation,
     compute_radical
 )
+from sage_acsv.helpers.asymptotic_geometry import has_global_transverse_factorization
 
 
 def conormal_ideal(X, P, RZ):
@@ -126,19 +127,14 @@ def whitney_stratification(IX, R):
     vs = R.gens()
     d = len(vs)
 
+    if IX.is_zero():
+        return [Ideal(R.one()) for _ in range(R.ngens())] + [Ideal(R.zero())]
+
     # Check if IX = V(H) and H factors smoothly
     # if so, the whitney stratification is just the intersection
     # of subsets of the components
     if len(IX.gens()) == 1:
-        factors = [fm[0] for fm in IX.gens()[0].factor()]
-        if all(
-            compute_dimension(Ideal(
-                fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
-            ))
-            < 0
-            for fs in Combinations(factors)
-            if len(fs) >= 1
-        ):
+        if has_global_transverse_factorization(IX.gens()[0], vs):
             strat = [Ideal(R.one()) for _ in range(d)]
             strat[-1] = compute_radical(IX)
             for k in reversed(range(1, d)):
