@@ -443,6 +443,18 @@ def _compute_asymptotics_at_points_transverse(
             constant, expansion = _compute_contribution_of_high_order_transverse_point(
                 G, data
             )
+            # Only the top power of n is computed at a non-simple pole. If it vanishes,
+            # the first nonzero term needs the unsupported higher order expansion.
+            try:
+                leading_vanishes = QQbar(expansion).is_zero()
+            except (ValueError, TypeError):
+                leading_vanishes = SR(expansion).is_trivial_zero()
+            if leading_vanishes:
+                acsv_logger.warning(
+                    f"The leading coefficient at the non-simple pole {tuple(subs_dict.values())} vanishes. "
+                    "Higher order expansions are not supported for non-simple poles, so "
+                    "only an error bound is returned for this point."
+                )
 
         T = prod(SR(vs[i].subs(subs_dict)) ** r[i] for i in range(d))
         base = SR(1 / T)
