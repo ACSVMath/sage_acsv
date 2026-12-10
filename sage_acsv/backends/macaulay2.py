@@ -10,7 +10,7 @@ from sage_acsv.settings import ACSVSettings
 def _construct_m2_morphisms(ideal):
     R = ideal.gens()[0].parent()
     n = len(R.gens())
-    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)])
+    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)], order=R.term_order())
     vs = list(RM2.gens())
     mor = Hom(R, RM2)(vs)
     inv = mor.inverse()
