@@ -593,12 +593,17 @@ def has_global_transverse_factorization(H, vs):
     """
     H = H.change_ring(QQ)
     vs = [v.change_ring(QQ) for v in vs]
+    if H and len(H.variables()) == 1:
+        return True
+    if H.degree() == 1:
+        return True
+
     factors = [f for f, _ in H.factor()]
     return all(
         compute_dimension(Ideal(
             fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
         ))
         < 0
-        for fs in Combinations(factors)
+        for combinations_k in [Combinations(factors, k) for k in range(1, len(vs)+1)] for fs in combinations_k
         if len(fs) >= 1
     )

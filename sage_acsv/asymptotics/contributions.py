@@ -162,6 +162,9 @@ def compute_asymptotics_at_points(
     G, H = _rational_function_reduce(G, H)
     G, H = R(G), R(H)
 
+    if H(*([R.base_ring().zero()] * R.ngens())) == 0:
+        raise ValueError("Denominator vanishes at the Taylor expansion point")
+
     return _compute_asymptotic_contributions_at_points(
         G, H,
         vs,
@@ -667,13 +670,9 @@ def _truncate_symbolic(expr, degree, n):
     if degree is None:
         return expr
 
-    if expr.operator() == add_vararg:
-        summands = expr.operands()
-        return sum(
-            s for s in summands if s.degree(n) > degree
-        )
-    return expr if expr.degree(n) > degree else 0
-
+    expr = SR(expr).expand()
+    pieces = expr.operands() if expr.operator() == add_vararg else (expr,)
+    return sum((p for p in pieces if p.degree(n) > degree), SR.zero())
 
 def _format_output(terms: list[Term], output_format, error_degree, strip_error=False):
     r"""
