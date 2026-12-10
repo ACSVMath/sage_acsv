@@ -108,6 +108,8 @@ def compute_dimension(ideal):
         sage: compute_dimension(id)
         0
     """
+    if ideal.is_zero() and ideal.ring().base_ring().is_field():
+        return ideal.ring().ngens()
     mor, _ = _construct_m2_morphisms(ideal)
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()

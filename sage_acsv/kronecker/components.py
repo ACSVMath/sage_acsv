@@ -356,10 +356,18 @@ class KroneckerComponent:
         """
         if index not in self._generators:
             field, scale = self._number_field()
-            interval = self.roots()[index].interval_fast(self._interval_field(index, 64))
-            self._generators[index] = AlgebraicGenerator(
-                field, ANRoot(field.polynomial(), scale * interval)
-            )
+            roots, prec = self.roots(), 64
+            while True:
+                C = ComplexIntervalField(prec)
+                boxes = [scale*a.interval_fast(self._interval_field(j, prec))
+                        for j, a in enumerate(roots)]
+                if all(j == index or not C(boxes[index]).overlaps(C(b))
+                    for j, b in enumerate(boxes)):
+                    break
+                prec *= 2
+            root = ANRoot(field.polynomial(), boxes[index])
+            self._generators[index] = AlgebraicGenerator(field, root)
+
         return self._generators[index]
 
     def _field_coordinate(self, name):
