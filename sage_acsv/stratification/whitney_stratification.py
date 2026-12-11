@@ -14,6 +14,7 @@ from sage_acsv.groebner.functions import (
     compute_saturation,
     compute_radical
 )
+from sage_acsv.helpers.asymptotic_geometry import has_global_transverse_factorization
 
 
 def conormal_ideal(X, P, RZ):
@@ -37,7 +38,7 @@ def decompose_variety(Y, X, P, R, RZ):
     r"""Given varieties `X` and `Y`, return the points in `Y` that fail
     Whitney's condition `B` with respect to `X`.
     """
-    d = compute_dimension(Y)
+    d = Y.dimension()
     Ys = [P.subscheme(1) for _ in range(d + 1)]
     Ys[-1] = Y
 
@@ -48,8 +49,8 @@ def decompose_variety(Y, X, P, R, RZ):
             [v for v in RZ.gens() if v not in R.gens()]
         ).change_ring(R)
         W = P.subscheme(K)
-        if compute_dimension(W) < compute_dimension(Y):
-            i = compute_dimension(W)
+        if W.dimension() < Y.dimension():
+            i = W.dimension()
             Ys[i] = Ys[i].union(W)
     return Ys
 
@@ -73,7 +74,7 @@ def whitney_stratification_projective(X, P):
     """
     X = P.subscheme(compute_radical(X.defining_ideal()))
     vs = P.gens()
-    k = compute_dimension(X)
+    k = X.dimension()
 
     R = P.gens()[0].parent()
     RZ = PolynomialRing(R, ["t%d" % i for i in range(len(vs))])
@@ -82,16 +83,16 @@ def whitney_stratification_projective(X, P):
     Xs = [P.subscheme(1) for _ in range(k + 1)]
     Xs[-1] = X
     X_sing = X.intersection(P.subscheme(X.Jacobian()))
-    mu = compute_dimension(X_sing)
+    mu = X_sing.dimension()
 
     for IZ in compute_primary_decomposition(X_sing.defining_ideal()):
         Z = P.subscheme(IZ)
-        i = compute_dimension(Z)
+        i = Z.dimension()
         Xs[i] = Xs[i].union(Z)
 
     for d in range(mu + 1)[::-1]:
         Xd = Xs[d]
-        if compute_dimension(Xd) < d:
+        if Xd.dimension() < d:
             continue
         Xs = merge_stratifications(Xs, decompose_variety(Xd, X, P, R, RZ))
         Xs = merge_stratifications(Xs, whitney_stratification_projective(Xd, P))
@@ -126,19 +127,14 @@ def whitney_stratification(IX, R):
     vs = R.gens()
     d = len(vs)
 
+    if IX.is_zero():
+        return [Ideal(R.one()) for _ in range(R.ngens())] + [Ideal(R.zero())]
+
     # Check if IX = V(H) and H factors smoothly
     # if so, the whitney stratification is just the intersection
     # of subsets of the components
     if len(IX.gens()) == 1:
-        factors = [fm[0] for fm in IX.gens()[0].factor()]
-        if all(
-            compute_dimension(Ideal(
-                fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
-            ))
-            < 0
-            for fs in Combinations(factors)
-            if len(fs) >= 1
-        ):
+        if has_global_transverse_factorization(IX.gens()[0], vs):
             strat = [Ideal(R.one()) for _ in range(d)]
             strat[-1] = compute_radical(IX)
             for k in reversed(range(1, d)):

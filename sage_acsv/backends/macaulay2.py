@@ -10,7 +10,7 @@ from sage_acsv.settings import ACSVSettings
 def _construct_m2_morphisms(ideal):
     R = ideal.gens()[0].parent()
     n = len(R.gens())
-    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)])
+    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)], order=R.term_order())
     vs = list(RM2.gens())
     mor = Hom(R, RM2)(vs)
     inv = mor.inverse()
@@ -40,7 +40,7 @@ def compute_primary_decomposition(ideal):
     mor, inv = _construct_m2_morphisms(ideal)
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()
-    return iter(J.sage().apply_morphism(inv) for J in m2.decompose(ideal))
+    return iter(J.sage().apply_morphism(inv) for J in m2.primaryDecomposition(ideal))
 
 
 def compute_groebner_basis(ideal):
@@ -108,6 +108,8 @@ def compute_dimension(ideal):
         sage: compute_dimension(id)
         0
     """
+    if ideal.is_zero() and ideal.ring().base_ring().is_field():
+        return ideal.ring().ngens()
     mor, _ = _construct_m2_morphisms(ideal)
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()

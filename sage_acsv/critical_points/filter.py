@@ -2,6 +2,7 @@
 from sage.matrix.constructor import matrix
 from sage.misc.misc_c import prod
 from sage.rings.qqbar import QQbar
+from sage.symbolic.ring import SR
 
 from sage_acsv.helpers import (
     ACSVException,
@@ -107,7 +108,7 @@ def _filter_contributing_points_by_height(points, H, vs, r):
     """
     Hs = [f for f, _ in H.factor()]
     # Sort all critical points by height
-    cps_by_height = [(pt, prod([abs(vi)**ri for (vi, ri) in zip(pt, r)])) for pt in points]
+    cps_by_height = [(pt, prod([SR(abs(vi))**ri for (vi, ri) in zip(pt, r)])) for pt in points]
     cps_by_height.sort(key=lambda x: x[1])
 
     minimal_contributing_points = []

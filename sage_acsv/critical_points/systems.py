@@ -79,6 +79,8 @@ def build_stratified_critical_point_systems(
     timer = Timer()
 
     H = problem.H_polynomial
+    H = H.parent().prod(f for f, _ in H.factor())
+    # Use H in top-stratum equations, derivatives and smoothness saturation.
     vs, r, lambda_ = problem.variables, problem.direction, problem.lambda_variable
     r_polys = problem.r_polynomials
     R = vs[0].parent()
@@ -90,7 +92,7 @@ def build_stratified_critical_point_systems(
     else:
         # Cast symbolic generators for provided stratification into the correct ring
         whitney_strat = [
-            prod([Ideal([pure_H(f) for f in comp]) for comp in stratum])
+            prod([Ideal([pure_H(f) for f in comp]) for comp in stratum]) if stratum else Ideal([pure_H.one()])
             for stratum in whitney_strat
         ]
     timer.checkpoint("Whitney Stratification")

@@ -8,7 +8,9 @@ from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 from sage.symbolic.constants import pi
+from sage.symbolic.operators import add_vararg
 from sage.symbolic.ring import SR
+from sage_acsv.data.exceptions import ACSVException
 
 from .data import ClassifiedPoint, LocalPointStrategy
 from .point_contributions import (
@@ -20,6 +22,7 @@ from .point_contributions import (
 )
 from sage_acsv.data.terms import Term
 from sage_acsv.debug import Timer, acsv_logger
+from sage_acsv.helpers.asymptotic_geometry import is_contributing
 from sage_acsv.helpers.factorization import (
     compute_transverse_factorization_at_point,
     _find_parametrizing_order,
@@ -129,6 +132,11 @@ def compute_asymptotics_at_points(
         sage: c3 == c1^3  # long time
         True
 
+    The asymptotic ring cannot represent exponentially smaller error, so we indicate this using `O(n^{-10000})`.
+
+        sage: compute_asymptotics_at_points(1/((3-2*x-y)*(3-x-2*y)), [(1,1)])
+        1/3 + O(n^(-10000))
+
     """
     if isinstance(r, dict):
         r = _dict_to_variable_order(F, r)
@@ -154,6 +162,9 @@ def compute_asymptotics_at_points(
     # Make sure G and H are coprime, and that H does not vanish at 0
     G, H = _rational_function_reduce(G, H)
     G, H = R(G), R(H)
+
+    if H(*([R.base_ring().zero()] * R.ngens())) == 0:
+        raise ValueError("Denominator vanishes at the Taylor expansion point")
 
     return _compute_asymptotic_contributions_at_points(
         G, H,
@@ -307,10 +318,60 @@ def _compute_asymptotics_at_points_transverse(
     """
     timer = Timer()
     timer.checkpoint()
+
+    terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+        G, H, vs, r, contributing_points, expansion_precision, hyperplane
+    )
+
+    # A point whose exact contribution vanishes identically adds nothing. If every point
+    # vanishes, the asymptotics come from smaller exponential scales that are not
+    # computed here, so keep the zero terms to report a conservative error bound.
+    if not terms and vanishing_terms:
+        terms = vanishing_terms
+        acsv_logger.warning(
+            "The exact residues at all contributing points "
+            f"{[tuple(cp) for cp in contributing_points]} vanish. The leading term comes "
+            "from a smaller exponential scale whose contributing points are not certified, "
+            "so only an error bound is returned."
+        )
+
+    timer.checkpoint("Final Asymptotics")
+
+    return _format_output(
+        terms,
+        output_format,
+        error_degree,
+        strip_error
+    )
+
+
+def _compute_transverse_terms(
+    G, H,
+    vs,
+    r,
+    contributing_points,
+    expansion_precision,
+    hyperplane=False
+):
+    r"""Compute the asymptotic terms contributed by points where the singular variety is the
+    transverse union of smooth varieties. Shared by :func:`._compute_asymptotics_at_points_transverse`
+    and :func:`._compute_asymptotics_at_points_hyperplane`.
+
+    INPUT:
+
+    The same as :func:`._compute_asymptotics_at_points_transverse`, without ``output_format``.
+
+    OUTPUT:
+
+    A tuple ``(terms, vanishing_terms, error_degree, strip_error)``. Here ``terms`` are the
+    nonzero contributions, ``vanishing_terms`` are the zero terms of points whose exact
+    contribution vanishes identically, ``error_degree`` is the power of `n` in the error
+    bound (or ``None``) and ``strip_error`` indicates that every contribution is exact.
+    """
     d = len(vs)
 
     strip_error = False
-    cps_data = []
+    cps_data: list[ClassifiedPoint] = []
     vs_copy, r_copy = copy(vs), copy(r)
     for cp in contributing_points:
         vs, r = copy(vs_copy), copy(r_copy)
@@ -336,18 +397,19 @@ def _compute_asymptotics_at_points_transverse(
         vs, r, cp = _find_parametrizing_order(factors, vs, r, cp)
 
         local_strategy = None
-        if s == 1 and sum(multiplicities) == 1:
-            local_strategy = LocalPointStrategy.SMOOTH
-        elif all(p == 1 for p in multiplicities) and s != d:
-            local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
-        elif s == d and all(f.degree() == 1 for f in factors):
+        if s == d and all(f.degree() == 1 for f in factors):
             local_strategy = LocalPointStrategy.HYPERPLANE_COMPLETE
-        elif s == d and unit * prod(
-            f**m for f, m in zip(factors, multiplicities)
-        ) == H:
+        elif s == d and (
+            unit * prod(f**m for f, m in zip(factors, multiplicities)) == H
+            or all(m == 1 for m in multiplicities)
+        ):
             # Exact polynomial factors (not truncated local series), so the local
             # residue can be computed exactly.
             local_strategy = LocalPointStrategy.COMPLETE_INTERSECTION
+        elif s == 1 and sum(multiplicities) == 1:
+            local_strategy = LocalPointStrategy.SMOOTH
+        elif all(p == 1 for p in multiplicities) and s != d:
+            local_strategy = LocalPointStrategy.TRANSVERSE_SIMPLE
         else:
             local_strategy = LocalPointStrategy.TRANSVERSE_HIGHER_ORDER
 
@@ -361,7 +423,11 @@ def _compute_asymptotics_at_points_transverse(
                 substitutions=subs_dict,
                 unit=unit,
                 factors=factors,
-                multiplicities=multiplicities
+                multiplicities=multiplicities,
+                local_precision= (
+                    1 if local_strategy == LocalPointStrategy.TRANSVERSE_HIGHER_ORDER 
+                    else expansion_precision
+                )
             )
         )
 
@@ -369,9 +435,9 @@ def _compute_asymptotics_at_points_transverse(
         data.strategy == LocalPointStrategy.TRANSVERSE_HIGHER_ORDER for data in cps_data
     ):
         acsv_logger.warning(
-            "Higher order expansions are not supported for non-simple poles. Defaulting to expansion_precision 1."
+            "Higher order expansions are not supported for non-simple poles. " \
+            "These points will have expansion_precision set to 1."
         )
-        expansion_precision = 1
 
     if all(
         hyperplane and
@@ -383,6 +449,7 @@ def _compute_asymptotics_at_points_transverse(
 
     terms = []
     vanishing_terms = []
+    error_degree = None
     for data in cps_data:
         s, r, vs, cp, subs_dict = (
             data.codimension, data.direction, data.variables, data.point, data.substitutions
@@ -397,17 +464,17 @@ def _compute_asymptotics_at_points_transverse(
         # like in the smooth case
         if data.strategy == LocalPointStrategy.SMOOTH:
             constant, expansion = _compute_contribution_of_smooth_point(
-                G, H, data, expansion_precision
+                G, H, data
             )
         # We now support higher order expansions for non-smooth non-complete intersections
         elif data.strategy == LocalPointStrategy.TRANSVERSE_SIMPLE:
             constant, expansion = _compute_contribution_of_simple_transverse_point(
-                G, data, expansion_precision
+                G, data
             )
         # When we have a complete intersection of hyperplanes, we know the degree of the polynomial expansion.
         elif data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
             constant, expansion, degree = _compute_contribution_of_complete_hyperplane_point(
-                G, data, expansion_precision
+                G, data
             )
             if degree is None:
                 vanishes_identically = True
@@ -417,7 +484,7 @@ def _compute_asymptotics_at_points_transverse(
         # vanishing leading coefficients lower the degree instead of hiding terms.
         elif data.strategy == LocalPointStrategy.COMPLETE_INTERSECTION:
             constant, expansion, degree = _compute_contribution_of_complete_intersection_point(
-                G, data, expansion_precision
+                G, data
             )
             if degree is None:
                 vanishes_identically = True
@@ -425,8 +492,20 @@ def _compute_asymptotics_at_points_transverse(
                 exponent = QQ(degree)
         else:
             constant, expansion = _compute_contribution_of_high_order_transverse_point(
-                G, data, expansion_precision
+                G, data
             )
+            # Only the top power of n is computed at a non-simple pole. If it vanishes,
+            # the first nonzero term needs the unsupported higher order expansion.
+            try:
+                leading_vanishes = QQbar(expansion).is_zero()
+            except (ValueError, TypeError):
+                leading_vanishes = SR(expansion).is_trivial_zero()
+            if leading_vanishes:
+                acsv_logger.warning(
+                    f"The leading coefficient at the non-simple pole {tuple(subs_dict.values())} vanishes. "
+                    "Higher order expansions are not supported for non-simple poles, so "
+                    "only an error bound is returned for this point."
+                )
 
         T = prod(SR(vs[i].subs(subs_dict)) ** r[i] for i in range(d))
         base = SR(1 / T)
@@ -438,26 +517,60 @@ def _compute_asymptotics_at_points_transverse(
         except (ValueError, TypeError):
             pass
 
-        term = Term(constant*expansion, (pi ** (s - d)).sqrt(), base, exponent)
+        tail = False
+        if vanishes_identically or (
+            data.strategy in (LocalPointStrategy.COMPLETE_INTERSECTION, LocalPointStrategy.HYPERPLANE_COMPLETE)
+            and data.local_precision > sum(multiplicities) - d
+        ):
+            tail = True
+        term = Term(
+            constant*expansion,
+            (pi ** (s - d)).sqrt(),
+            base,
+            exponent,
+            tail
+        )
         if vanishes_identically:
             vanishing_terms.append(term)
         else:
             terms.append(term)
 
-    # A point whose exact contribution vanishes identically adds nothing. If every point
-    # vanishes, the asymptotics come from smaller exponential scales that are not
-    # computed here, so keep the zero terms to report a conservative error bound.
-    if not terms:
-        terms = vanishing_terms
+        if not tail:
+            error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
-    timer.checkpoint("Final Asymptotics")
+    return terms, vanishing_terms, error_degree, strip_error
 
-    return _format_output(
-        terms,
-        output_format,
-        expansion_precision,
-        strip_error
-    )
+
+def _point_height(pt, r):
+    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
+    try:
+        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
+    except (TypeError, ValueError):
+        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))
+
+
+def _group_points_by_height(points, r):
+    r"""Group points by equal height, from the largest exponential growth `1/h` down."""
+    levels = []
+    for pt, h in sorted(((pt, _point_height(pt, r)) for pt in points), key=lambda t: t[1]):
+        if levels and h == levels[-1][0]:
+            levels[-1][1].append(pt)
+        else:
+            levels.append((h, [pt]))
+    return [pts for _, pts in levels]
+
+
+def _is_generic_contributing_point(H_factors, vs, cp, r):
+    r"""Whether ``cp`` is contributing with `r` strictly inside its log-normal cone, using
+    the orientation of Baryshnikov, Melczer and Pemantle so that non-minimal points are allowed."""
+    subs_dict = {v: c for v, c in zip(vs, cp)}
+    factors = [f for f in H_factors if f.subs(subs_dict) == 0]
+    try:
+        return is_contributing(vs, cp, r, factors, len(factors), orient_by_origin=True)
+    except ACSVException:
+        # The direction lies on the boundary of the normal cone at this point.
+        return False
+
 
 def _compute_asymptotics_at_points_hyperplane(
     G, H,
@@ -505,6 +618,13 @@ def _compute_asymptotics_at_points_hyperplane(
 
     A representation of the asymptotic contributions from the ``contributing_points``
     of the coefficient array of `F` along the specified direction.
+
+    If the exact residues at all points of the dominant height vanish, those points add
+    nothing. In a generic direction the contributing points at all heights together carry
+    the Cauchy integral (Baryshnikov, Melczer and Pemantle, *Asymptotics of multivariate
+    sequences IV*, Theorem 3.13), so the contributions of the next height of
+    ``next_contributing_points`` are computed instead. This requires the direction to be
+    generic at that height; otherwise only an error bound is returned.
     """
     timer = Timer()
     timer.checkpoint()
@@ -514,14 +634,51 @@ def _compute_asymptotics_at_points_hyperplane(
     H = R(SR(H))
     vs = [R(SR(v)) for v in vs]
 
-    result = _compute_asymptotics_at_points_transverse(
-        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format, hyperplane=True
+    current_points = minimal_contributing_points
+    terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+        G, H, vs, r, current_points, expansion_precision, hyperplane=True
     )
+
+    lower_levels = _group_points_by_height(next_contributing_points, r)
+    blocked_level = None # highest level where precise asymptotics cannot be computed
+    H_factors = None
+    while not terms and vanishing_terms and lower_levels:
+        if H_factors is None:
+            H_factors = [f for f, _ in H.factor()]
+        if not all(
+            _is_generic_contributing_point(H_factors, vs, cp, r) for cp in lower_levels[0]
+        ):
+            blocked_level = lower_levels[0]
+            break
+
+        current_points = lower_levels.pop(0)
+        terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+            G, H, vs, r, current_points, expansion_precision, hyperplane=True
+        )
+
+    if not terms and vanishing_terms:
+        terms = vanishing_terms
+        if blocked_level is not None:
+            acsv_logger.warning(
+                "The exact residues at the contributing points "
+                f"{[tuple(cp) for cp in current_points]} vanish. The points "
+                f"{[tuple(cp) for cp in blocked_level]} of the next height are not certified "
+                "as contributing with the direction strictly inside their normal cones, so "
+                "only an error bound is returned."
+            )
+        else:
+            acsv_logger.warning(
+                "The exact residues vanish at every contributing point, down to "
+                f"{[tuple(cp) for cp in current_points]}. No contributing points of smaller "
+                "height remain, so the result has no leading term."
+            )
+
+    result = _format_output(terms, output_format, error_degree, strip_error)
 
     output_format = ACSVSettings.get_default_output_format() if output_format is None else ACSVSettings.Output(output_format)
     if output_format == OutputFormat.ASYMPTOTIC:
         n = result.parent().gen()
-        for next_cp in next_contributing_points:
+        for next_cp in (cp for level in lower_levels for cp in level):
             subs_dict = {vs[i]: next_cp[i] for i in range(d)}
             height = prod([abs(vi)**ri for (vi, ri) in zip(next_cp, r)])
             s = sum([f.subs(subs_dict) == 0 for f, _ in H.factor()])
@@ -590,6 +747,7 @@ def _compute_asymptotics_at_points_smooth(
 
     # Compute constants at contributing singularities
     terms = []
+    error_degree = None
     for cp in contributing_points:
         subs_dict = {v: value for v, value in zip(vs, cp)}
         constant, expansion = _compute_contribution_of_smooth_point(
@@ -605,8 +763,8 @@ def _compute_asymptotics_at_points_smooth(
                 unit=1,
                 factors=[H],
                 multiplicities=[1],
-            ),
-            expansion_precision,
+                local_precision=expansion_precision
+            )
         )
         base = C.subs(subs_dict)
         try:
@@ -620,13 +778,29 @@ def _compute_asymptotics_at_points_smooth(
         terms.append(
             Term(constant*expansion, (pi ** (ZZ.one() - d)).sqrt(), base, QQ(1-d)/2)
         )
+        error_degree = max(error_degree, QQ(1-d)/2 - expansion_precision)
 
     timer.checkpoint("Final Asymptotics")
 
-    return _format_output(terms, output_format, expansion_precision)
+    return _format_output(terms, output_format, error_degree)
 
+def _truncate_symbolic(expr, degree, n):
+    r"""Helper function for truncating lower power terms of a symbolic series in `n` to a certain degree
 
-def _format_output(terms, output_format, expansion_precision, strip_error=False):
+    INPUT: 
+
+    * ``expr`` -- A symbolic expression
+    * ``degree`` -- A rational number or ``None``
+    * ``n`` -- A symbolic variable
+    """
+    if degree is None:
+        return expr
+
+    expr = SR(expr).expand()
+    pieces = expr.operands() if expr.operator() == add_vararg else (expr,)
+    return sum((p for p in pieces if p.degree(n) > degree), SR.zero())
+
+def _format_output(terms: list[Term], output_format, error_degree, strip_error=False):
     r"""
     Formats an asymptotic ``Term`` to the specified ``output_format``.
 
@@ -643,6 +817,9 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
     else:
         output_format = ACSVSettings.Output(output_format)
 
+    if error_degree is None and any(not term.tail for term in terms):
+        raise ACSVException("Missing remainder degree for an unfinished expansion")
+
     if output_format in (ACSVSettings.Output.TUPLE, ACSVSettings.Output.SYMBOLIC):
         n = SR.var("n")
         result = [
@@ -650,7 +827,9 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
             for term in terms
         ]
         if output_format == ACSVSettings.Output.SYMBOLIC:
-            result = sum([a**n * b * c * d for (a, b, c, d) in result])
+            result = sum(
+                [a**n * _truncate_symbolic(b * c * d, error_degree, n) for (a, b, c, d) in result]
+            )
 
     elif output_format == ACSVSettings.Output.TERMS:
         result = [term for term in terms]
@@ -658,7 +837,6 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
     elif output_format == ACSVSettings.Output.ASYMPTOTIC:
         AR = AsymptoticRing("QQbar^n * n^QQ", QQbar)
         n = AR.gen()
-        term = terms[0]
         try:
             result = sum(
                 [  # bug in AsymptoticRing requires splitting out modulus manually
@@ -667,7 +845,11 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
                     * abs(term.base) ** n
                     * _collapse_zero_part(term.base / abs(term.base)) ** n
                     * n**term.power
-                    + (abs(term.base) ** n * n ** (term.power - expansion_precision)).O()
+                    + (
+                        (abs(term.base) ** n * n ** error_degree).O() 
+                        if not term.tail else
+                        (abs(term.base) ** n * n ** (-10000)).O() # Use O(n^-10000) to indicate exponentially smaller error
+                    )
                     for term in terms
                 ], start = AR.zero()
             )
@@ -683,7 +865,11 @@ def _format_output(terms, output_format, expansion_precision, strip_error=False)
                     * abs(term.base) ** n
                     * _collapse_zero_part(term.base / abs(term.base)) ** n
                     * n**term.power
-                    + (abs(term.base) ** n * n ** (term.power - expansion_precision)).O()
+                    + (
+                        (abs(term.base) ** n * n ** error_degree).O() 
+                        if not term.tail else 
+                        (abs(term.base) ** n * n ** (-10000)).O() # Use O(n^-10000) to indicate exponentially smaller error
+                    )
                     for term in terms
                 ], start = AR.zero()
             )

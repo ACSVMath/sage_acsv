@@ -295,10 +295,10 @@ def _general_term_asymptotics_smooth(G, H, r, vs, cp, expansion_precision):
         [2, -1/4, 1/64, 5/512, -21/16384, -399/131072, 869/2097152, 39325/16777216, -334477/1073741824, -28717403/8589934592, 59697183/137438953472]
     """
 
-    if expansion_precision == 1:
+    if expansion_precision == 1 or len(vs) == 1:
         A = SR(-G / vs[-1] / H.derivative(vs[-1]))
         subs_dict = {SR(v): V for (v, V) in zip(vs, cp)}
-        return [A.subs(subs_dict)]
+        return [A.subs(subs_dict)] + [QQ.zero() for _ in range(expansion_precision-1)]
 
     # Convert everything to field of algebraic numbers
     d = len(vs)

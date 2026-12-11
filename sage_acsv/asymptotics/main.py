@@ -56,8 +56,8 @@ explicitly known algebraic numbers. We can use the
 ::
 
     sage: coefs = get_expansion_terms(apery_expansion); coefs
-    [Term(coefficient=1.225275868941647?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-3/2),
-     Term(coefficient=-0.5128314911970734?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-5/2)]
+    [Term(coefficient=1.225275868941647?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-3/2, tail=False),
+     Term(coefficient=-0.5128314911970734?, pi_factor=pi^(-3/2), base=33.97056274847714?, power=-5/2, tail=False)]
     sage: coefs[0].coefficient.radical_expression()
     1/4*sqrt(17/2*sqrt(2) + 12)
     sage: coefs[0].base.radical_expression()
@@ -385,10 +385,10 @@ def diagonal_asymptotics_combinatorial(
     Not specifying any ``output_format`` falls back to the default asymptotic
     representation::
 
-        sage: diagonal_asymptotics_combinatorial(1/(1 - 2*x))
-        2^n + O(2^n*n^(-1))
-        sage: diagonal_asymptotics_combinatorial(1/(1 - 2*x), output_format="tuple")
-        [(2, 1, 1, 1)]
+        sage: diagonal_asymptotics_combinatorial(1/(1 - x - y))
+        1/sqrt(pi)*4^n*n^(-1/2) + O(4^n*n^(-3/2))
+        sage: diagonal_asymptotics_combinatorial(1/(1 - x - y), output_format="tuple")
+        [(4, 1/sqrt(n), 1/sqrt(pi), 1)]
 
     Passing ``"symbolic"`` lets the function return an element of the
     symbolic ring in the variable ``n`` that describes the asymptotic growth::
@@ -414,7 +414,7 @@ def diagonal_asymptotics_combinatorial(
         sage: from sage_acsv import get_expansion_terms
         sage: growth_symbolic = diagonal_asymptotics_combinatorial(1/(1 - x - y), output_format="asymptotic")
         sage: growth_terms = diagonal_asymptotics_combinatorial(1/(1 - x - y), output_format="terms"); growth_terms
-        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2)]
+        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, tail=False)]
         sage: get_expansion_terms(growth_symbolic) == growth_terms
         True
 
@@ -450,10 +450,10 @@ def diagonal_asymptotics_combinatorial(
         sage: import logging
         sage: from sage_acsv import ACSVSettings
         sage: ACSVSettings.set_logging_level(logging.INFO)
-        sage: diagonal_asymptotics_combinatorial(1/(1 - x - y))
+        sage: diagonal_asymptotics_combinatorial(1/(1 - x - y^2))
         INFO:sage_acsv:... Executed Minimal Points in ... seconds.
         INFO:sage_acsv:... Executed Final Asymptotics in ... seconds.
-        1/sqrt(pi)*4^n*n^(-1/2) + O(4^n*n^(-3/2))
+        0.6123724356957945?/sqrt(pi)*2.598076211353316?^n*n^(-1/2) + 0.6123724356957945?/sqrt(pi)*2.598076211353316?^n*n^(-1/2)*(e^(I*arg(-1)))^n + O(2.598076211353316?^n*n^(-3/2))
         sage: ACSVSettings.set_logging_level(logging.WARNING)
 
     Extraction of coefficient asymptotics even works in cases where the singular variety of `F`
@@ -543,6 +543,16 @@ def diagonal_asymptotics_combinatorial(
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
 
+    if all(f.degree() == 1 for f, _ in R(H).factor()):
+        return diagonal_asymptotics_hyperplane(
+            F,
+            r=r,
+            linear_form=linear_form,
+            expansion_precision=expansion_precision,
+            return_points=return_points,
+            output_format=output_format,
+        )
+
     H_sing = Ideal([R(H)] + [R(H.derivative(v)) for v in vs])
     if compute_dimension(H_sing) < 0:
         return _diagonal_asymptotics_combinatorial_smooth(
@@ -555,15 +565,7 @@ def diagonal_asymptotics_combinatorial(
             output_format=output_format,
             as_symbolic=as_symbolic,
         )
-    if all(f.degree() == 1 for f, _ in R(H).factor()):
-        return diagonal_asymptotics_hyperplane(
-            F,
-            r=r,
-            linear_form=linear_form,
-            expansion_precision=expansion_precision,
-            return_points=return_points,
-            output_format=output_format,
-        )
+    
 
     H_sf = prod([f for f, _ in H.factor()])
     # Find minimal critical points in Kronecker Representation
