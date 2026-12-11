@@ -22,6 +22,7 @@ from .point_contributions import (
 )
 from sage_acsv.data.terms import Term
 from sage_acsv.debug import Timer, acsv_logger
+from sage_acsv.helpers.asymptotic_geometry import is_contributing
 from sage_acsv.helpers.factorization import (
     compute_transverse_factorization_at_point,
     _find_parametrizing_order,
@@ -317,6 +318,56 @@ def _compute_asymptotics_at_points_transverse(
     """
     timer = Timer()
     timer.checkpoint()
+
+    terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+        G, H, vs, r, contributing_points, expansion_precision, hyperplane
+    )
+
+    # A point whose exact contribution vanishes identically adds nothing. If every point
+    # vanishes, the asymptotics come from smaller exponential scales that are not
+    # computed here, so keep the zero terms to report a conservative error bound.
+    if not terms and vanishing_terms:
+        terms = vanishing_terms
+        acsv_logger.warning(
+            "The exact residues at all contributing points "
+            f"{[tuple(cp) for cp in contributing_points]} vanish. The leading term comes "
+            "from a smaller exponential scale whose contributing points are not certified, "
+            "so only an error bound is returned."
+        )
+
+    timer.checkpoint("Final Asymptotics")
+
+    return _format_output(
+        terms,
+        output_format,
+        error_degree,
+        strip_error
+    )
+
+
+def _compute_transverse_terms(
+    G, H,
+    vs,
+    r,
+    contributing_points,
+    expansion_precision,
+    hyperplane=False
+):
+    r"""Compute the asymptotic terms contributed by points where the singular variety is the
+    transverse union of smooth varieties. Shared by :func:`._compute_asymptotics_at_points_transverse`
+    and :func:`._compute_asymptotics_at_points_hyperplane`.
+
+    INPUT:
+
+    The same as :func:`._compute_asymptotics_at_points_transverse`, without ``output_format``.
+
+    OUTPUT:
+
+    A tuple ``(terms, vanishing_terms, error_degree, strip_error)``. Here ``terms`` are the
+    nonzero contributions, ``vanishing_terms`` are the zero terms of points whose exact
+    contribution vanishes identically, ``error_degree`` is the power of `n` in the error
+    bound (or ``None``) and ``strip_error`` indicates that every contribution is exact.
+    """
     d = len(vs)
 
     strip_error = False
@@ -487,20 +538,39 @@ def _compute_asymptotics_at_points_transverse(
         if not tail:
             error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
-    # A point whose exact contribution vanishes identically adds nothing. If every point
-    # vanishes, the asymptotics come from smaller exponential scales that are not
-    # computed here, so keep the zero terms to report a conservative error bound.
-    if not terms:
-        terms = vanishing_terms
+    return terms, vanishing_terms, error_degree, strip_error
 
-    timer.checkpoint("Final Asymptotics")
 
-    return _format_output(
-        terms,
-        output_format,
-        error_degree,
-        strip_error
-    )
+def _point_height(pt, r):
+    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
+    try:
+        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
+    except (TypeError, ValueError):
+        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))
+
+
+def _group_points_by_height(points, r):
+    r"""Group points by equal height, from the largest exponential growth `1/h` down."""
+    levels = []
+    for pt, h in sorted(((pt, _point_height(pt, r)) for pt in points), key=lambda t: t[1]):
+        if levels and h == levels[-1][0]:
+            levels[-1][1].append(pt)
+        else:
+            levels.append((h, [pt]))
+    return [pts for _, pts in levels]
+
+
+def _is_generic_contributing_point(H_factors, vs, cp, r):
+    r"""Whether ``cp`` is contributing with `r` strictly inside its log-normal cone, using
+    the orientation of Baryshnikov, Melczer and Pemantle so that non-minimal points are allowed."""
+    subs_dict = {v: c for v, c in zip(vs, cp)}
+    factors = [f for f in H_factors if f.subs(subs_dict) == 0]
+    try:
+        return is_contributing(vs, cp, r, factors, len(factors), orient_by_origin=True)
+    except ACSVException:
+        # The direction lies on the boundary of the normal cone at this point.
+        return False
+
 
 def _compute_asymptotics_at_points_hyperplane(
     G, H,
@@ -548,6 +618,13 @@ def _compute_asymptotics_at_points_hyperplane(
 
     A representation of the asymptotic contributions from the ``contributing_points``
     of the coefficient array of `F` along the specified direction.
+
+    If the exact residues at all points of the dominant height vanish, those points add
+    nothing. In a generic direction the contributing points at all heights together carry
+    the Cauchy integral (Baryshnikov, Melczer and Pemantle, *Asymptotics of multivariate
+    sequences IV*, Theorem 3.13), so the contributions of the next height of
+    ``next_contributing_points`` are computed instead. This requires the direction to be
+    generic at that height; otherwise only an error bound is returned.
     """
     timer = Timer()
     timer.checkpoint()
@@ -557,14 +634,51 @@ def _compute_asymptotics_at_points_hyperplane(
     H = R(SR(H))
     vs = [R(SR(v)) for v in vs]
 
-    result = _compute_asymptotics_at_points_transverse(
-        G, H, vs, r, minimal_contributing_points, expansion_precision, output_format, hyperplane=True
+    current_points = minimal_contributing_points
+    terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+        G, H, vs, r, current_points, expansion_precision, hyperplane=True
     )
+
+    lower_levels = _group_points_by_height(next_contributing_points, r)
+    blocked_level = None # highest level where precise asymptotics cannot be computed
+    H_factors = None
+    while not terms and vanishing_terms and lower_levels:
+        if H_factors is None:
+            H_factors = [f for f, _ in H.factor()]
+        if not all(
+            _is_generic_contributing_point(H_factors, vs, cp, r) for cp in lower_levels[0]
+        ):
+            blocked_level = lower_levels[0]
+            break
+
+        current_points = lower_levels.pop(0)
+        terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
+            G, H, vs, r, current_points, expansion_precision, hyperplane=True
+        )
+
+    if not terms and vanishing_terms:
+        terms = vanishing_terms
+        if blocked_level is not None:
+            acsv_logger.warning(
+                "The exact residues at the contributing points "
+                f"{[tuple(cp) for cp in current_points]} vanish. The points "
+                f"{[tuple(cp) for cp in blocked_level]} of the next height are not certified "
+                "as contributing with the direction strictly inside their normal cones, so "
+                "only an error bound is returned."
+            )
+        else:
+            acsv_logger.warning(
+                "The exact residues vanish at every contributing point, down to "
+                f"{[tuple(cp) for cp in current_points]}. No contributing points of smaller "
+                "height remain, so the result has no leading term."
+            )
+
+    result = _format_output(terms, output_format, error_degree, strip_error)
 
     output_format = ACSVSettings.get_default_output_format() if output_format is None else ACSVSettings.Output(output_format)
     if output_format == OutputFormat.ASYMPTOTIC:
         n = result.parent().gen()
-        for next_cp in next_contributing_points:
+        for next_cp in (cp for level in lower_levels for cp in level):
             subs_dict = {vs[i]: next_cp[i] for i in range(d)}
             height = prod([abs(vi)**ri for (vi, ri) in zip(next_cp, r)])
             s = sum([f.subs(subs_dict) == 0 for f, _ in H.factor()])
