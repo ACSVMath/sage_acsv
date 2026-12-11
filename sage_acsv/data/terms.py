@@ -15,6 +15,7 @@ class Term:
     * ``pi_factor`` -- The factor of pi in the term
     * ``base`` -- The base of the term
     * ``power`` -- The power of the term
+    * ``tail`` -- A boolean. If true, the error dropoff of the next term is exponentially smaller.
 
     OUTPUT:
 
@@ -24,13 +25,14 @@ class Term:
 
         sage: from sage_acsv.helpers import Term
         sage: Term(1, 1/sqrt(pi), 4, -1/2)
-        Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2)
+        Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, tail=False)
     """
 
     coefficient: Expression | AlgebraicNumber
     pi_factor: Expression
     base: Expression | AlgebraicNumber
     power: Expression | AlgebraicNumber
+    tail: bool = False
 
     def __lt__(self, other):
         return (self.base, self.power) < (other.base, other.power)
@@ -60,8 +62,8 @@ class LimitTheoremTerm(Term):
     EXAMPLES::
 
         sage: from sage_acsv.helpers import LimitTheoremTerm
-        sage: LimitTheoremTerm(1, 1/sqrt(pi), 4, -1/2, None, None, None)
-        LimitTheoremTerm(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, density_symbolic=None, density_covariance_matrix=None, density_mean_vector=None)
+        sage: LimitTheoremTerm(1, 1/sqrt(pi), 4, -1/2, False, None, None, None)
+        LimitTheoremTerm(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, tail=False, density_symbolic=None, density_covariance_matrix=None, density_mean_vector=None)
     """
 
     density_symbolic: Expression | None = None

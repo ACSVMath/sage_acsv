@@ -3,10 +3,14 @@
 from sage.libs.singular.function import singular_function
 from sage.matrix.constructor import matrix
 from sage.matrix.special import block_diagonal_matrix
+from sage.misc.misc_c import prod
 from sage.rings.ideal import Ideal
+
+from itertools import combinations
 
 from sage_acsv.data.exceptions import ACSVException
 from sage_acsv.groebner.functions import compute_dimension, compute_radical
+from sage_acsv.helpers.asymptotic_geometry import has_global_transverse_factorization
 
 def logarithmic_syzygys(IX):
     r"""Computes the syzygy matrix whose rows are coordinates of a logarithmic vector field
@@ -40,7 +44,7 @@ def logarithmic_syzygys(IX):
     syz = matrix(R, singular_function("syz")(M))
     return syz.matrix_from_columns(range(R.ngens()))
 
-def meets_rank_criterion(IX, A = None):
+def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
     r"""Determines if the variety determined by the ideal ``IX`` meets the rank criterion.
 
     The rank criterion states that for every point `p` in the variety `X` defined by ``IX``,
@@ -54,6 +58,12 @@ def meets_rank_criterion(IX, A = None):
 
     * ``IX`` -- An ideal representation of the algebraic variety `X`.
     * ``A`` -- (Optional) The logarithmic syzygy matrix.
+    * ``restrict_to_torus`` -- (Optional) Check rank criterion only on the torus `(C^*)^n`
+
+    NOTE:
+
+    The optional ``A`` matrix is provided to prevent recomputation. This function will not
+    verify that it is a valid syzygy matrix for the ideal ``IX``.
 
     OUTPUT:
 
@@ -67,14 +77,38 @@ def meets_rank_criterion(IX, A = None):
         sage: meets_rank_criterion(IX)
         True
     """
+
+    if IX.is_zero():
+        return True
+
     if A is None:
         A = logarithmic_syzygys(IX)
+
     R = IX.ring()
-    IX = compute_radical(IX)
-    for k in range(R.ngens()):
-        ID_k = Ideal(IX.gens() + A.minors(k+1))
-        if compute_dimension(ID_k) > k:
-            return False
+    coordinate_product = R.ideal(prod(R.gens()))
+    def restrict(I):
+        return I.saturation(coordinate_product)[0] if restrict_to_torus else I
+
+    upper_dim = R.ngens()
+    if len(IX.gens()) == 1:
+        H = IX.gens()[0].radical()
+        vs = H.variables()
+        if has_global_transverse_factorization(H, vs):
+            return True
+
+        Sing = restrict(Ideal([H] + list(H.gradient())))
+        upper_dim = max(0, compute_dimension(Sing))
+
+    IX = compute_radical(restrict(IX))
+    for k in range(max(0, upper_dim)):
+        for rows in combinations(range(A.nrows()), k+1):
+            block = A.matrix_from_rows(rows)
+            D = restrict(IX + Ideal(R, block.minors(k+1)))
+            if compute_dimension(D) <= k:
+                break
+        else:
+            if compute_dimension(D) > k:
+                return False
 
     return True
 
@@ -94,6 +128,11 @@ def logarithmic_stratification(IX, A = None):
 
     A list of ideals where the ``i``-th entry represent the `i`-dimensional stratum.
 
+    NOTE:
+
+    The optional ``A`` matrix is provided to prevent recomputation. This function will not
+    verify that it is a valid syzygy matrix for the ideal ``IX``.
+
     EXAMPLES::
 
         sage: from sage_acsv.stratification.logarithmic_stratification import logarithmic_stratification
@@ -104,7 +143,10 @@ def logarithmic_stratification(IX, A = None):
          Ideal (z, y, x) of Multivariate Polynomial Ring in x, y, z over Rational Field,
          Ideal (z^3 - x*y) of Multivariate Polynomial Ring in x, y, z over Rational Field]
     """
+
     R = IX.ring()
+    if IX.is_zero():
+        return [Ideal(R.one()) for _ in range(R.ngens())] + [Ideal(R.zero())]
     IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)

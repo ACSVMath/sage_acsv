@@ -31,6 +31,7 @@ class ClassifiedPoint:
     * ``unit`` -- A polynomial in ``variables`` for which ``point`` does not vanish.
     * ``factors`` -- A list of ``codimension`` polynomials for which ``point`` vanishes.
     * ``multiplicities`` -- A list of positive integers.
+    * ``local_precision`` -- A integer indicating precision to compute asymptotics to.
 
     OUTPUT:
 
@@ -45,3 +46,4 @@ class ClassifiedPoint:
     unit: object
     factors: object
     multiplicities: object
+    local_precision: object

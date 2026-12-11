@@ -22,7 +22,7 @@ from sage_acsv.helpers import (
 
 
 def _compute_contribution_of_simple_transverse_point(
-    G, data: ClassifiedPoint, expansion_precision
+    G, data: ClassifiedPoint
 ):
     r"""Compute quantities used to determine the asymptotic contribution of a point of a
     multivariate rational function described by the ``ClassifiedPoint`` data.
@@ -35,7 +35,6 @@ def _compute_contribution_of_simple_transverse_point(
 
     * ``G`` -- A polynomial.
     * ``data`` -- A ``ClassifiedPoint`` object.
-    * ``expansion_precision`` -- an integer.
 
     OUTPUT:
 
@@ -57,7 +56,7 @@ def _compute_contribution_of_simple_transverse_point(
         term / n**term_order
         for term_order, term in enumerate(
             _general_term_asymptotics(
-                G, factors, unit, r, vs, cp, expansion_precision
+                G, factors, unit, r, vs, cp, data.local_precision
             )
         )
     )
@@ -71,7 +70,7 @@ def _compute_contribution_of_simple_transverse_point(
 
 
 def _compute_contribution_of_high_order_transverse_point(
-    G, data: ClassifiedPoint, expansion_precision
+    G, data: ClassifiedPoint
 ):
     r"""Compute quantities used to determine the asymptotic contribution of a point of a
     multivariate rational function described by the ``ClassifiedPoint`` data.
@@ -83,13 +82,12 @@ def _compute_contribution_of_high_order_transverse_point(
 
     * ``G`` -- A polynomial.
     * ``data`` -- A ``ClassifiedPoint`` object.
-    * ``expansion_precision`` -- an integer.
 
     OUTPUT:
 
     The ``base`` and ``expansion`` terms of an asymptotic contribution.
     """
-    if expansion_precision > 1:
+    if data.local_precision > 1:
         raise ACSVException(
             "Cannot compute higher order expansions for non-simple transverse poles."
         )
@@ -131,10 +129,9 @@ def _compute_contribution_of_high_order_transverse_point(
             / (ZZ(2) ** (d - s)).sqrt()
         )
     else:
-        expansion = SR(
-            G.subs(subs_dict)
-            / R(unit).subs(subs_dict)
-            / abs(Gamma.determinant())
+        expansion = (
+            SR(G.subs(subs_dict) / 
+               (R(unit).subs(subs_dict) * transverse_leading_normalization(factors, vs, r, cp)))
         )
         constant = ZZ.one()
 
@@ -151,7 +148,7 @@ def _compute_contribution_of_high_order_transverse_point(
 
 
 def _compute_contribution_of_smooth_point(
-    G, H, data: ClassifiedPoint, expansion_precision
+    G, H, data: ClassifiedPoint
 ):
     r"""Compute quantities used to determine the asymptotic contribution of a point of a
     multivariate rational function described by the ``ClassifiedPoint`` data.
@@ -163,7 +160,6 @@ def _compute_contribution_of_smooth_point(
 
     * ``G`` -- A polynomial.
     * ``data`` -- A ``ClassifiedPoint`` object.
-    * ``expansion_precision`` -- an integer.
 
     OUTPUT:
 
@@ -182,7 +178,7 @@ def _compute_contribution_of_smooth_point(
         term / (r[-1] * n) ** term_order
         for term_order, term in enumerate(
             _general_term_asymptotics_smooth(
-                G, H, r, vs, cp, expansion_precision
+                G, H, r, vs, cp, data.local_precision
             )
         )
     )
@@ -197,7 +193,7 @@ def _compute_contribution_of_smooth_point(
 
 
 def _compute_contribution_of_complete_hyperplane_point(
-    G, data: ClassifiedPoint, expansion_precision
+    G, data: ClassifiedPoint
 ):
     r"""Compute quantities used to determine the asymptotic contribution of a point of a
     multivariate rational function described by the ``ClassifiedPoint`` data.
@@ -209,11 +205,12 @@ def _compute_contribution_of_complete_hyperplane_point(
 
     * ``G`` -- A polynomial.
     * ``data`` -- A ``ClassifiedPoint`` object.
-    * ``expansion_precision`` -- an integer.
 
     OUTPUT:
 
-    The ``base`` and ``expansion`` terms of an asymptotic contribution.
+    The ``constant`` and ``expansion`` terms of an asymptotic contribution, and the
+    degree in `n` of the contribution, or ``None`` if the contribution is identically
+    zero.
     """
     n = SR.var("n")
     r, vs, cp, subs_dict = (
@@ -241,14 +238,14 @@ def _compute_contribution_of_complete_hyperplane_point(
     degree = len(coefficients) - 1 - first
     expansion = sum(
         c / n**k
-        for k, c in enumerate(coefficients[first:first + expansion_precision])
+        for k, c in enumerate(coefficients[first:first + data.local_precision])
     )
 
     return ZZ.one(), expansion, degree
 
 
 def _compute_contribution_of_complete_intersection_point(
-    G, data: ClassifiedPoint, expansion_precision
+    G, data: ClassifiedPoint
 ):
     r"""Compute quantities used to determine the asymptotic contribution of a point of a
     multivariate rational function described by the ``ClassifiedPoint`` data.
@@ -266,7 +263,6 @@ def _compute_contribution_of_complete_intersection_point(
 
     * ``G`` -- A polynomial.
     * ``data`` -- A ``ClassifiedPoint`` object.
-    * ``expansion_precision`` -- an integer.
 
     OUTPUT:
 
@@ -293,7 +289,7 @@ def _compute_contribution_of_complete_intersection_point(
     degree = len(coefficients) - 1 - first
     expansion = sum(
         c / n**k
-        for k, c in enumerate(coefficients[first:first + expansion_precision])
+        for k, c in enumerate(coefficients[first:first + data.local_precision])
     )
 
     return ZZ.one(), expansion, degree

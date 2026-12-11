@@ -35,6 +35,11 @@ def get_expansion_terms(
     A list of :class:`.Term` objects (with attributes ``coefficient``, ``pi_factor``,
     ``base`` and ``power``), each representing a summand in the fully expanded expression.
 
+    NOTE:
+
+    This function will always give ``tail=False`` as it cannot infer an exponential error dropoff from
+    the asymptotic expression alone.
+
     EXAMPLES::
 
         sage: from sage_acsv import diagonal_asymptotics_combinatorial, get_expansion_terms
@@ -43,8 +48,8 @@ def get_expansion_terms(
         sage: res = diagonal_asymptotics_combinatorial(1/(1 - x - y), r=[1,1], expansion_precision=2)
         sage: coefs = sorted(get_expansion_terms(res), reverse=True)
         sage: coefs
-        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2),
-         Term(coefficient=-1/8, pi_factor=1/sqrt(pi), base=4, power=-3/2)]
+        [Term(coefficient=1, pi_factor=1/sqrt(pi), base=4, power=-1/2, tail=False),
+         Term(coefficient=-1/8, pi_factor=1/sqrt(pi), base=4, power=-3/2, tail=False)]
         sage: res = diagonal_asymptotics_combinatorial(1/(1 - x - y), r=[1,1], expansion_precision=2, output_format="tuple")
         sage: sorted(get_expansion_terms(res)) == sorted(coefs)
         True
@@ -56,20 +61,20 @@ def get_expansion_terms(
 
         sage: res = diagonal_asymptotics_combinatorial(1/(1 - x^7))
         sage: get_expansion_terms(res)
-        [Term(coefficient=1/7, pi_factor=1, base=0.6234898018587335? + 0.7818314824680299?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=0.6234898018587335? - 0.7818314824680299?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=-0.2225209339563144? + 0.9749279121818236?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=-0.2225209339563144? - 0.9749279121818236?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=-0.9009688679024191? + 0.4338837391175582?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=-0.9009688679024191? - 0.4338837391175582?*I, power=0),
-         Term(coefficient=1/7, pi_factor=1, base=1, power=0)]
+        [Term(coefficient=1/7, pi_factor=1, base=0.6234898018587335? + 0.7818314824680299?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=0.6234898018587335? - 0.7818314824680299?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=-0.2225209339563144? + 0.9749279121818236?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=-0.2225209339563144? - 0.9749279121818236?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=-0.9009688679024191? + 0.4338837391175582?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=-0.9009688679024191? - 0.4338837391175582?*I, power=0, tail=False),
+         Term(coefficient=1/7, pi_factor=1, base=1, power=0, tail=False)]
 
     ::
 
         sage: res = diagonal_asymptotics_combinatorial(1/(1 - x - y^2))
         sage: coefs = get_expansion_terms(res); coefs
-        [Term(coefficient=0.6123724356957945?, pi_factor=1/sqrt(pi), base=-2.598076211353316?, power=-1/2),
-         Term(coefficient=0.6123724356957945?, pi_factor=1/sqrt(pi), base=2.598076211353316?, power=-1/2)]
+        [Term(coefficient=0.6123724356957945?, pi_factor=1/sqrt(pi), base=-2.598076211353316?, power=-1/2, tail=False),
+         Term(coefficient=0.6123724356957945?, pi_factor=1/sqrt(pi), base=2.598076211353316?, power=-1/2, tail=False)]
         sage: coefs[0].coefficient.parent()
         Algebraic Field
         sage: coefs[0].coefficient.radical_expression()
@@ -80,16 +85,16 @@ def get_expansion_terms(
         sage: F2 = (1+x)*(1+y)/(1-z*x*y*(x+y+1/x+1/y))
         sage: res = diagonal_asymptotics_combinatorial(F2, expansion_precision=3)
         sage: coefs = get_expansion_terms(res); coefs
-        [Term(coefficient=4, pi_factor=1/pi, base=4, power=-1),
-         Term(coefficient=1, pi_factor=1/pi, base=-4, power=-3),
-         Term(coefficient=-6, pi_factor=1/pi, base=4, power=-2),
-         Term(coefficient=19/2, pi_factor=1/pi, base=4, power=-3)]
+        [Term(coefficient=4, pi_factor=1/pi, base=4, power=-1, tail=False),
+         Term(coefficient=1, pi_factor=1/pi, base=-4, power=-3, tail=False),
+         Term(coefficient=-6, pi_factor=1/pi, base=4, power=-2, tail=False),
+         Term(coefficient=19/2, pi_factor=1/pi, base=4, power=-3, tail=False)]
 
     ::
 
         sage: res = diagonal_asymptotics_combinatorial(3/(1 - x))
         sage: get_expansion_terms(res)
-        [Term(coefficient=3, pi_factor=1, base=1, power=0)]
+        [Term(coefficient=3, pi_factor=1, base=1, power=0, tail=False)]
 
     ::
 
@@ -137,7 +142,7 @@ def get_expansion_terms(
     decomposed_terms = []
     for summand in terms:
         term = Term(
-            coefficient=QQ.one(), pi_factor=QQ.one(), base=QQ.one(), power=QQ.zero()
+            coefficient=QQ.one(), pi_factor=QQ.one(), base=QQ.one(), power=QQ.zero(), tail=False
         )
         if len(summand.args()) == 0 and summand in QQbar:
             term.coefficient = QQbar(summand)
@@ -206,7 +211,7 @@ def get_limit_theorem_terms(
         (z, t)
         sage: expr = central_limit_theorem_combinatorial(1/(1-t-z*t^2), t, as_symbolic=True)
         sage: get_limit_theorem_terms(expr)[0]
-        LimitTheoremTerm(coefficient=1.710862642974252?, pi_factor=1/sqrt(pi), base=1.618033988749895?, power=-0.5, density_symbolic=e^(-1/2*(-0.2763932022500211?*n + s0)*(-3.090169943749475?*n + 11.18033988749895?*s0)/n), density_covariance_matrix=[11.18033988749895?], density_mean_vector=[0.2763932022500211?])
+        LimitTheoremTerm(coefficient=1.710862642974252?, pi_factor=1/sqrt(pi), base=1.618033988749895?, power=-0.5, tail=False, density_symbolic=e^(-1/2*(-0.2763932022500211?*n + s0)*(-3.090169943749475?*n + 11.18033988749895?*s0)/n), density_covariance_matrix=[11.18033988749895?], density_mean_vector=[0.2763932022500211?])
     """
     n = SR.var("n")
 
@@ -225,6 +230,7 @@ def get_limit_theorem_terms(
                 pi_factor=term.pi_factor,
                 base=term.base,
                 power=term.power,
+                tail=False,
                 density_symbolic=density_sym,
                 density_covariance_matrix=inv_hess,
                 density_mean_vector=mean_vec,
@@ -287,6 +293,7 @@ def get_limit_theorem_terms(
                 pi_factor=term.pi_factor,
                 base=term.base,
                 power=term.power,
+                tail=False,
                 density_symbolic=density_sym,
                 density_covariance_matrix=cov_matrix,
                 density_mean_vector=mean_vec,
