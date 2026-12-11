@@ -26,3 +26,11 @@ Supporting APIs
    reference/settings
    reference/whitney
    reference/debug
+
+Extended Benchmarks and Tests
+---------------
+
+-- toctree::
+   :maxdepth: 2
+
+   reference/tests

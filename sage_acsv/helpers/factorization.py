@@ -144,6 +144,7 @@ def compute_transverse_factorization_at_point(H, vs, pt, precision=None):
         sage: compute_transverse_factorization_at_point(y^2-x^2-x^3-x^4, [x, y], [0, 0], 3)
         (-1, [3/8*x^3 + 1/2*x^2 + x - y, 3/8*x^3 + 1/2*x^2 + x + y], (1, 1))
     """
+    R = H.parent()
     factors = []
     extra_factors = []
     poly_factors = H.factor()
@@ -153,6 +154,7 @@ def compute_transverse_factorization_at_point(H, vs, pt, precision=None):
     factors = []
     multiplicities = []
     for factor, multiplicity in poly_factors:
+        factor = R(factor) # A bug with Sage version 10.2 causes this to fall into the wrong ring in the univariate case
         const = factor.coefficients()[-1]
         unit *= const**multiplicity
         factor /= const

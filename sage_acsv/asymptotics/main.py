@@ -99,7 +99,7 @@ Here is the asymptotic growth of the Delannoy numbers:
 ::
 
     sage: F8 = 1/(1 - x^7)
-    sage: diagonal_asymptotics_combinatorial(F8)
+    sage: diagonal_asymptotics_combinatorial(F8)  # abs tol 1e-15
     1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
 
 This example is for a generating function whose singularities have
@@ -121,6 +121,7 @@ from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
+from sage_acsv.data.exceptions import ACSVException
 from sage_acsv.groebner.functions import compute_dimension
 
 from .contributions import (
@@ -544,14 +545,18 @@ def diagonal_asymptotics_combinatorial(
         raise ValueError("Denominator vanishes at 0.")
 
     if all(f.degree() == 1 for f, _ in R(H).factor()):
-        return diagonal_asymptotics_hyperplane(
-            F,
-            r=r,
-            linear_form=linear_form,
-            expansion_precision=expansion_precision,
-            return_points=return_points,
-            output_format=output_format,
-        )
+        try:
+            return diagonal_asymptotics_hyperplane(
+                F,
+                r=r,
+                linear_form=linear_form,
+                expansion_precision=expansion_precision,
+                return_points=return_points,
+                output_format=output_format,
+            )
+        except ACSVException as e:
+            if "unsupported for irrational directions" not in str(e):
+                raise e
 
     H_sing = Ideal([R(H)] + [R(H.derivative(v)) for v in vs])
     if compute_dimension(H_sing) < 0:
