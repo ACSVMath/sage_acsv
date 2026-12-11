@@ -182,8 +182,8 @@ def compute_transverse_factorization_at_point(H, vs, pt, precision=None):
 
 
 def _find_parametrizing_order(factors, vs, r, cp):
-    r"""Reorders ``vs``, ``r``, and ``cp`` so that the first s coordinates of ``vs`` parametrize
-    the remaining d-s coordinates locally near ``cp``, where s is the number of ``factors``.
+    r"""Reorders ``vs``, ``r``, and ``cp`` so that the first `d-s` variables are free
+    and the final `s` variables are solved implicitly where `s` is the number of factors.
 
     INPUT:
 

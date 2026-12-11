@@ -208,8 +208,7 @@ def compute_implicit_hessian(Hs, vs, r, subs=None):
 
 
 def compute_square_root_determinant_of_hessian(hessian):
-    r"""Square root of the determinant of a complex Hessian defined as the product of
-    the principal branch square root of all its eigenvalues.
+    r"""Return the product of principal eigenvalue square roots, with multiplicity.
 
     INPUT:
 
@@ -217,7 +216,8 @@ def compute_square_root_determinant_of_hessian(hessian):
 
     OUTPUT:
 
-    The square root of ``hessian`` on the branch described above.
+    An algebraic number representing the square-root determinant of the hessian evaluated
+    at an appropriate branch as described above.
 
     EXAMPLES:
 
@@ -268,6 +268,7 @@ def compute_square_root_determinant_of_hessian(hessian):
 
 def transverse_leading_normalization(Hs, vs, r, cp):
     r"""Phase-correct normalization of the leading amplitude at a transverse point.
+    The normalization depends on the orientation and scaling of the local factors.
 
     INPUT:
 
