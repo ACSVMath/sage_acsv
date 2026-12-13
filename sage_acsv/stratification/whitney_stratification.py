@@ -75,6 +75,8 @@ def whitney_stratification_projective(X, P):
     X = P.subscheme(compute_radical(X.defining_ideal()))
     vs = P.gens()
     k = X.dimension()
+    if k < 0:
+        return []
 
     R = P.gens()[0].parent()
     RZ = PolynomialRing(R, ["t%d" % i for i in range(len(vs))])

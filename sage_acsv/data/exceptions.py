@@ -18,6 +18,11 @@ class JuliaBackendError(ACSVException):
     or a required Julia package is missing or cannot be started.
     """
 
+class Macaulay2BackendError(ACSVException):
+    """Raised when the Macaulay2 backend cannot be used due to incompatible input
+    or unsupported Groebner term order.
+    """
+
 class MSolveInputError(ACSVException):
     """Raised when msolve fails to parse an input due to input size or formatting.
     """

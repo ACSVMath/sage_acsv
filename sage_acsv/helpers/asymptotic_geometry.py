@@ -449,7 +449,7 @@ def is_contributing(
                 )
             normal_rows.append(
                 [
-                    AA(
+                    QQbar(
                         -critical_subs[v]
                         * f.derivative(v).subs(critical_subs)
                         / f_at_origin
@@ -474,7 +474,7 @@ def is_contributing(
         normals = matrix(
             list(
                 [
-                    AA(
+                    QQbar(
                         f.derivative(v).subs(critical_subs)
                         * critical_subs[v]
                         / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
@@ -484,6 +484,11 @@ def is_contributing(
                 for vkj, f in zip(vkjs, vanishing_factors)
             )
         )
+
+    if any(QQbar(a).imag() != 0 for row in normals for a in row):
+        raise ACSVException("Dominant complex normal cone needs a contour certificate")
+
+    normals = normals.change_ring(AA)
 
     polytope = Polyhedron(rays=normals)
     if r not in polytope:

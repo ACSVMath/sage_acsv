@@ -150,7 +150,7 @@ def logarithmic_stratification(IX, A = None):
     IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)
-    if not meets_rank_criterion(IX):
+    if not meets_rank_criterion(IX, A):
         raise ACSVException("Cannot compute logarithmic stratification - rank condition not met.")
 
     return [compute_radical(Ideal(IX.gens() + A.minors(k+1))) for k in range(R.ngens())]

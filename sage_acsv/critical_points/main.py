@@ -34,8 +34,7 @@ def contributing_points_combinatorial(
     F,
     r=None,
     linear_form=None,
-    whitney_strat=None,
-    strategy=None
+    whitney_strat=None
 ):
     r"""Compute contributing points of a multivariate
     rational function `F=G/H` admitting a finite number of critical points.
@@ -55,7 +54,6 @@ def contributing_points_combinatorial(
       this stratification is correct. Should be a list of length `d`, where
       the `k`-th entry is a list of tuples of ideal generators representing
       a component of the `k`-dimensional stratum.
-    * ``strategy`` -- (Optional) 
 
     OUTPUT:
 
