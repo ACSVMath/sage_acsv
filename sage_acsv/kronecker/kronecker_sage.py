@@ -123,5 +123,5 @@ def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_line
     Qs = [R(Q) for Q in Qs]
 
     if return_linear_form:
-        return P, Qs, linear_form
+        return P, Qs, -linear_form.subs({u_:0})
     return P, Qs

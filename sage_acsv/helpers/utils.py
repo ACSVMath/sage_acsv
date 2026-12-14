@@ -40,20 +40,22 @@ def _prepare_symbolic_fraction(F):
     return G / frac_gcd, H / frac_gcd, variable_map
 
 
-def _dict_to_variable_order(F, d, default=1):
+def _dict_to_variable_order(F, d):
     r"""Converts a direction dictionary `r` to a direction vector in the variable order
     given by `F.variables()`
 
     INPUT:
 
     * ``F`` -- A symbolic fraction
-    * ``r`` -- A direction dictionary
+    * ``d`` -- A direction dictionary
     """
 
     vs = F.variables()
-    if default is None and any(v not in d for v in vs):
+    if any(v not in d for v in vs):
         raise ValueError(f"Provided dictionary {d} is missing entries for some variables {vs}.")
-    return [d.get(v, default) for v in vs]
+    if any(v not in vs for v in d):
+        raise ValueError(f"Unknown direction variable provided in {d}.")
+    return [d.get(v, 1) for v in vs]
 
 
 def _prepare_expanded_polynomial_ring(variables, direction=None):

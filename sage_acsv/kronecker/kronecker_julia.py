@@ -48,7 +48,7 @@ def _kronecker_representation_julia(system, u_, vs, return_linear_form=False):
     ]
 
     if return_linear_form:
-        linear_form = -sum(
+        linear_form = sum(
             [QQ(c) * vs[i] for (i, c) in enumerate(form)]
         )
         return P, Qs, linear_form

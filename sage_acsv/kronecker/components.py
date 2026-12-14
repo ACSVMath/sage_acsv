@@ -33,6 +33,7 @@ from itertools import combinations
 
 from sage.matrix.constructor import matrix
 from sage.rings.complex_interval_field import ComplexIntervalField
+from sage.rings.integer import Integer
 from sage.rings.number_field.number_field import NumberField
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import (
@@ -165,6 +166,8 @@ class KroneckerComponent:
         names = [str(g) for g in expression.parent().gens()]
         total = self._K.zero()
         for exponents, coefficient in expression.dict().items():
+            if isinstance(exponents, (int, Integer)):
+                exponents = (exponents,)
             term = coefficient * self._power(None, degree - sum(exponents))
             for name, e in zip(names, exponents):
                 if e:

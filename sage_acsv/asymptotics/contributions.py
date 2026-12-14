@@ -142,7 +142,7 @@ def compute_asymptotics_at_points(
         r = _dict_to_variable_order(F, r)
 
     contributing_points = [
-        _dict_to_variable_order(F, cp, None) if isinstance(cp, dict) else cp for cp in contributing_points
+        _dict_to_variable_order(F, cp) if isinstance(cp, dict) else cp for cp in contributing_points
     ]
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
