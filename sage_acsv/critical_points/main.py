@@ -34,7 +34,7 @@ def contributing_points_combinatorial(
     F,
     r=None,
     linear_form=None,
-    whitney_strat=None
+    whitney_strat=None,
 ):
     r"""Compute contributing points of a multivariate
     rational function `F=G/H` admitting a finite number of critical points.
@@ -251,18 +251,31 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
         [[3/4, 3/2], [3/2, 3/4]]
     """
     timer = Timer()
+    if isinstance(r, dict):
+        r = _dict_to_variable_order(G/H, r)
 
-    d = len(vs)
-    if r is None:
-        r = [ZZ.one() for _ in range(d)]
+    G, H, variable_map = _prepare_symbolic_fraction(G/H)
+    vs = list(variable_map.values())
+    timer = Timer()
+    (
+        expanded_R,
+        vs,
+        _,
+        r,
+        r_variable_values,
+    ) = _prepare_expanded_polynomial_ring(vs, direction=r)
 
-    H = H.change_ring(QQbar)
+    G, H = expanded_R(G), expanded_R(H)
+
+    G, H = G.change_ring(QQbar), H.change_ring(QQbar)
     vs = [v.change_ring(QQbar) for v in vs]
     Hs = [f for f, _ in H.factor()]
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
+
+    r = [QQbar(r_variable_values.get(ri, ri)) for ri in r]
 
     # Find critical points
     timer.checkpoint()
@@ -271,6 +284,7 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     )
     timer.checkpoint("Critical Points")
 
+    
     minimal_contributing_points, next_contributing_points = _filter_contributing_points_by_height(
         cps,
         H,
@@ -317,7 +331,7 @@ def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_for
     EXAMPLES::
 
         sage: from sage_acsv import contributing_points_combinatorial_smooth
-        sage: R.<x, y, w, lambda_, t, u_> = QQ[]
+        sage: R.<w, x, y, lambda_, t, u_> = QQ[]
         sage: min_pts = contributing_points_combinatorial_smooth(
         ....:     1,
         ....:     1 - w*(y + x + x^2*y + x*y^2),
@@ -329,6 +343,9 @@ def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_for
 
     if isinstance(r, dict):
         r = _dict_to_variable_order(G/H, r)
+
+    G, H, variable_map = _prepare_symbolic_fraction(G/H)
+    variables = list(variable_map.values())
 
     timer = Timer()
     (

@@ -50,7 +50,7 @@ def _dict_to_variable_order(F, d):
     * ``d`` -- A direction dictionary
     """
 
-    vs = F.variables()
+    vs = F.denominator().variables()
     if any(v not in d for v in vs):
         raise ValueError(f"Provided dictionary {d} is missing entries for some variables {vs}.")
     if any(v not in vs for v in d):
