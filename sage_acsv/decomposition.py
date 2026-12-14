@@ -35,7 +35,11 @@ def get_nullstellensatz_certificate(R, Hs, multiplicities):
     """
     Id = Ideal([H**m for H, m in zip(Hs, multiplicities)])
     if R.one() in Id:
-        return R.one().lift(Id)
+        if hasattr(R.one(), "lift"):
+            return R.one().lift(Id)
+        else:
+            bezout = xgcd(Hs)
+            return [f/bezout[0] for f in bezout[1:]]
     return None
 
 
@@ -160,9 +164,15 @@ def compute_algebraic_dependence_decomposition(R, G, H):
         [(2, x^2*y), (-x*y - 1, x^2*y), (y, x*y + 1)]
     """
     G, H = _rational_function_reduce(G, H)
+    G, H = R(G), R(H)
 
     if len(H.factor()) == 0:
         return [(G, H)]
+    if H.is_zero():
+        raise ZeroDivisionError("zero denominator")
+    if H.is_unit():
+        c = H.constant_coefficient()
+        return [(R(G * (R.base_ring().one()/c)), R.one())]
 
     Hs, multiplicities = zip(*list(H.factor()))
 
@@ -223,6 +233,11 @@ def compute_leinartas_decomposition(R, G, H):
         sage: compute_leinartas_decomposition(R, 1, (x-1)*(x+1))
         [(-1, 2*x + 2), (1, 2*x - 2)]
     """
+    if H.is_zero():
+        raise ZeroDivisionError("zero denominator")
+    if H.is_unit():
+        c = H.constant_coefficient()
+        return [(R(G * (R.base_ring().one()/c)), R.one())]
     if len(R.gens()) == 1:
         def iterate_sum(ex):
             # Check if the primary operator at this node is addition
@@ -263,6 +278,14 @@ def compute_cohomology_decomposition(R, G, H):
         sage: compute_cohomology_decomposition(R, 1, (x*y-1)*(x^2+y^2-1)^2)
         (-4/3*x^2*y^2 + 4/3*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
     """
+    G,H = R(G),R(H)
+    if not H:
+        raise ZeroDivisionError("zero denominator")
+    g = G.gcd(H)
+    G,H = G//g,H//g
+    if H.is_unit() or all(e == 1 for _,e in H.factor()):
+        return G,H
+
     if len(H.factor()) == 0:
         return G, H
     G = SR(G)
@@ -287,11 +310,11 @@ def compute_cohomology_decomposition(R, G, H):
             for v in var_sets_n]
 
     # Get a Nullstellensatz certificate for Hs and dets.
-    if len(vs) == 1:
-        # Use xgcd() in univariate case
-        L = xgcd(Hs[0], dets[0])[1:]
-    else:
+    if hasattr(R.one(), "lift"):
         L = R.one().lift(R.ideal(Hs + dets))
+    else:
+        bezout = xgcd(Hs+dets)
+        L = [f/bezout[0] for f in bezout[1:]]
 
     # Do first iteration of decomposition.
     tmp_terms = []
@@ -337,5 +360,5 @@ def compute_cohomology_decomposition(R, G, H):
         decomp_terms.append(compute_cohomology_decomposition(R, num, R(denom)))
 
     newH = lcm([H_ for _, H_ in decomp_terms])
-    newG = sum([G_ * SR(newH) / H_ for G_, H_ in decomp_terms]).simplify_full()
-    return newG, newH
+    newG = sum((R(g)*(newH//R(h)) for g,h in decomp_terms), R.zero())
+    return newG, R(newH)

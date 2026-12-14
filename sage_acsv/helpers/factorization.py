@@ -63,7 +63,10 @@ def is_transverse_at_point(H, vs, pt):
     Id = Ideal([H, *H.gradient()])
 
     # Convert to reverse graded ring in one additional variable and homogenize
-    z0 = SR.var('z0')
+    count = 0
+    while any(f'z{count}' == str(v) for v in vs):
+        count += 1
+    z0 = SR.var(f'z{count}')
     R_ordered, new_vars = PolynomialRing(QQbar, [z0] + vs, order='deglex').objgens()
     z0 = new_vars[0]
     Id = Id.change_ring(R_ordered)
@@ -110,6 +113,8 @@ def _compute_local_transverse_factorization_at_point(H, vs, pt, precision):
     H /= unit
     for _ in range(precision-1):
         H_tilde = H - prod(f**m for f, m in zip(factors, multiplicities))
+        if H_tilde == 0:
+            break
         new_terms = _compute_leading_homogeneous_terms(H_tilde).lift(Id_base)
         factors = [f + g/m for f, m, g in zip(factors, multiplicities, new_terms)]
 

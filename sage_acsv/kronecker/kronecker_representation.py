@@ -93,11 +93,14 @@ def kronecker_representation(system, vs, linear_form=None, return_linear_form=Fa
         sage: var('x,y')
         (x, y)
         sage: kronecker_representation([x**3+y**3-10, y**2-2], [x,y], x+y)
-        (u_^6 - 6*u_^4 - 20*u_^3 + 36*u_^2 - 120*u_ + 100,
-         [60*u_^3 - 72*u_^2 + 360*u_ - 600, 12*u_^4 - 72*u_^2 + 240*u_])
+        (u_0^6 - 6*u_0^4 - 20*u_0^3 + 36*u_0^2 - 120*u_0 + 100,
+         [60*u_0^3 - 72*u_0^2 + 360*u_0 - 600, 12*u_0^4 - 72*u_0^2 + 240*u_0])
     """
-    R, u_ = PolynomialRing(QQ, "u_").objgen()
-    R = PolynomialRing(QQ, len(vs) + 1, vs + [u_])
+    count = 0
+    while any(f'u_{count}' == str(v) for v in vs):
+        count += 1
+    R, u_ = PolynomialRing(QQ, f"u_{count}").objgen()
+    R = PolynomialRing(QQ, len(vs) + 1, list(vs) + [u_])
     system = [R(f) for f in system]
     vs = [R(v) for v in vs]
     u_ = R(u_)

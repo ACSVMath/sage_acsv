@@ -179,6 +179,9 @@ def get_expansion_terms(
             if isinstance(elem.parent(), SymbolicRing) and elem in QQbar:
                 setattr(term, attr, QQbar(elem))
 
+        if any(SR(v).has(n) for v in (term.base, term.coefficient, term.power)):
+            raise ValueError("Unsupported dependence on the asymptotic index")
+
         decomposed_terms.append(term)
 
     return decomposed_terms

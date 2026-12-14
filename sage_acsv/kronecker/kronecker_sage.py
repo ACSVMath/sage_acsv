@@ -44,8 +44,8 @@ def _kronecker_representation_sage(system, u_, vs, linear_form=None, return_line
         ....:     [x, y],
         ....:     linear_form=x + y
         ....: )  # indirect doctest
-        (u_^6 - 6*u_^4 - 20*u_^3 + 36*u_^2 - 120*u_ + 100,
-         [60*u_^3 - 72*u_^2 + 360*u_ - 600, 12*u_^4 - 72*u_^2 + 240*u_])
+        (u_0^6 - 6*u_0^4 - 20*u_0^3 + 36*u_0^2 - 120*u_0 + 100,
+         [60*u_0^3 - 72*u_0^2 + 360*u_0 - 600, 12*u_0^4 - 72*u_0^2 + 240*u_0])
     """
 
     # Generate a linear form
