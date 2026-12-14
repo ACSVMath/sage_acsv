@@ -216,19 +216,18 @@ def compute_square_root_determinant_of_hessian(hessian):
 
     OUTPUT:
 
-    An algebraic number representing the square-root determinant of the hessian evaluated
+    An algebraic number with the same modulus as the square-root determinant of the hessian evaluated
     at an appropriate branch as described above.
 
     EXAMPLES:
 
-    For real positive definite Hessians (and any matrix of dimension at most
-    two) the principal square root is returned::
+    For real positive definite Hessians the principal square root is returned::
 
         sage: from sage_acsv.helpers import compute_square_root_determinant_of_hessian
         sage: compute_square_root_determinant_of_hessian(matrix(QQbar, [[2, 1], [1, 2]]))
         1.732050807568878?
 
-    In dimension three and higher the principal square root of the assembled
+    For a general matrix, the principal square root of the assembled
     scalar can lie on the wrong branch. For `M = i I_3` we have `1/\det(M) = i`, whose
     principal square root `e^{i\pi/4}` differs by a sign from the
     continuation value `(i^{-1/2})^3 = e^{-3i\pi/4}`::
@@ -283,7 +282,8 @@ def transverse_leading_normalization(Hs, vs, r, cp):
 
     EXAMPLES:
 
-    At a positive real point the normalization is a positive rational::
+    At a positive real point the normalization is a rational whose sign is consistent with the scaling of
+    the local factors::
 
         sage: from sage_acsv.helpers import transverse_leading_normalization
         sage: R.<x, y, z> = QQ[]
@@ -610,6 +610,6 @@ def has_global_transverse_factorization(H, vs):
             fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
         ))
         < 0
-        for combinations_k in [Combinations(factors, k) for k in range(1, len(vs)+1)] for fs in combinations_k
+        for combinations_k in [Combinations(factors, k) for k in range(1, len(vs)+2)] for fs in combinations_k
         if len(fs) >= 1
     )

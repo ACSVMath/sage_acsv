@@ -201,8 +201,7 @@ def _find_parametrizing_order(factors, vs, r, cp):
 
     OUTPUT:
 
-    A list of factors of ``H`` that vanish at ``pt``, a list with their multiplicities, and a list
-    of all remaining factors.
+    A reordered list of variables ``vs``, their corresponding directions ``r``, and critical point ``cp``.
     """
     s = len(factors)
     d = len(vs)

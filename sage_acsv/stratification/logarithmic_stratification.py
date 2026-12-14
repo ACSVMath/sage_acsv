@@ -107,7 +107,7 @@ def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
             if compute_dimension(D) <= k:
                 break
         else:
-            if compute_dimension(D) > k:
+            if compute_dimension(IX + Ideal(R, A.minors(k+1))) > k:
                 return False
 
     return True
