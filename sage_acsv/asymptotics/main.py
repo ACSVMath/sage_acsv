@@ -130,8 +130,8 @@ from .contributions import (
 )
 from sage_acsv.critical_points.main import (
     _find_contributing_points_combinatorial,
-    contributing_points_combinatorial_smooth,
-    contributing_points_hyperplane,
+    _contributing_points_combinatorial_smooth,
+    _contributing_points_hyperplane,
 )
 from sage_acsv.debug import acsv_logger
 from sage_acsv.settings import ACSVSettings
@@ -247,7 +247,7 @@ def _diagonal_asymptotics_combinatorial_smooth(
         raise ValueError("Denominator vanishes at 0.")
 
     # Find minimal critical points in Kronecker Representation
-    min_crit_pts = contributing_points_combinatorial_smooth(
+    min_crit_pts = _contributing_points_combinatorial_smooth(
         G, H, vs, r=r, linear_form=linear_form
     )
 
@@ -720,7 +720,7 @@ def diagonal_asymptotics_hyperplane(
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
 
-    minimal_contributing_points, next_contributing_points = contributing_points_hyperplane(
+    minimal_contributing_points, next_contributing_points = _contributing_points_hyperplane(
         G, H, vs, r, linear_form=linear_form
     )
 

@@ -208,8 +208,50 @@ def _find_contributing_points_combinatorial(
 
     return minimal_contributing_points
 
+def contributing_points_hyperplane(F, r=None, linear_form=None):
+    r"""Compute contributing points of a multivariate
+    rational function `F=G/H` admitting a finite number of critical points.
+    Assumes that the singular variety of `F` is a union of transversely intersecting hyperplanes.
 
-def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
+    INPUT:
+
+    * ``F`` -- Symbolic fraction whose denominator is assumed to factor linearly.
+    * ``r`` -- (Optional) the direction, a vector or dictionary of positive algebraic numbers (usually integers).
+        If a vector is given, assumes the variable order is given by ``(G/H).variables()``.
+    * ``linear_form`` -- (Optional) A linear combination of the input
+        variables that separates the critical point solutions.
+
+    OUTPUT:
+
+    List of minimal critical points of `F` in the direction `r`, as a list of tuples of algebraic numbers.
+    List of non-minimal contributing points of `F` in the direction `r` as a list of tuples of algebraic numbers.
+
+    NOTE:
+
+    The code randomly generates a linear form, which for generic rational functions
+    separates the solutions of an intermediate polynomial system with high probability.
+    This separation step can fail, but (assuming F has a finite number of critical points)
+    the code can be rerun until a separating form is found.
+
+    EXAMPLES::
+
+        sage: from sage_acsv import contributing_points_hyperplane
+        sage: var('x y')
+        (x, y)
+        sage: min_pts, other = contributing_points_hyperplane(1/((3-2*x-y)*(3-x-2*y)))
+        sage: sorted(min_pts)
+        [[1, 1]]
+        sage: sorted(other)
+        [[3/4, 3/2], [3/2, 3/4]]
+    """
+    if isinstance(r, dict):
+        r = _dict_to_variable_order(F, r)
+
+    G, H, variable_map = _prepare_symbolic_fraction(F)
+    variables = list(variable_map.values())
+    return _contributing_points_hyperplane(G, H, variables, r, linear_form)
+
+def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     r"""Compute contributing points of a multivariate
     rational function `F=G/H` admitting a finite number of critical points.
     Assumes that the singular variety of `F` is a union of transversely intersecting hyperplanes.
@@ -229,33 +271,16 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
 
     List of minimal critical points of `F` in the direction `r`, as a list of tuples of algebraic numbers.
     List of non-minimal contributing points of `F` in the direction `r` as a list of tuples of algebraic numbers.
+
     NOTE:
 
     The code randomly generates a linear form, which for generic rational functions
     separates the solutions of an intermediate polynomial system with high probability.
     This separation step can fail, but (assuming F has a finite number of critical points)
     the code can be rerun until a separating form is found.
-
-    EXAMPLES::
-
-        sage: from sage_acsv import contributing_points_hyperplane
-        sage: R.<x, y> = QQ[]
-        sage: min_pts, other = contributing_points_hyperplane(
-        ....:     1,
-        ....:     (3-2*x-y)*(3-x-2*y),
-        ....:     [x, y],
-        ....: )
-        sage: sorted(min_pts)
-        [[1, 1]]
-        sage: sorted(other)
-        [[3/4, 3/2], [3/2, 3/4]]
     """
     timer = Timer()
-    if isinstance(r, dict):
-        r = _dict_to_variable_order(G/H, r)
 
-    G, H, variable_map = _prepare_symbolic_fraction(G/H)
-    vs = list(variable_map.values())
     timer = Timer()
     (
         expanded_R,
@@ -299,8 +324,50 @@ def contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
 
     return minimal_contributing_points, next_contributing_points
 
+def contributing_points_combinatorial_smooth(F, r=None, linear_form=None):
+    r"""Compute contributing points of a multivariate
+    rational function `F=G/H` admitting a finite number of critical points.
+    Assumes that the singular variety of `F` is smooth.
 
-def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_form=None):
+    INPUT:
+    
+    * ``F`` -- Symbolic fraction whose denominator is smooth.
+    * ``r`` -- (Optional) the direction, a vector or dictionary of positive algebraic numbers (usually integers).
+        If a vector is given, assumes the variable order is given by ``(G/H).variables()``.
+    * ``linear_form`` -- (Optional) A linear combination of the input
+        variables that separates the critical point solutions.
+
+    OUTPUT:
+
+    List of minimal critical points of `F` in the direction `r`, as a list of tuples of algebraic numbers.
+    List of non-minimal contributing points of `F` in the direction `r` as a list of tuples of algebraic numbers.
+
+    NOTE:
+
+    The code randomly generates a linear form, which for generic rational functions
+    separates the solutions of an intermediate polynomial system with high probability.
+    This separation step can fail, but (assuming F has a finite number of critical points)
+    the code can be rerun until a separating form is found.
+
+    EXAMPLES::
+    
+        sage: from sage_acsv import contributing_points_combinatorial_smooth
+        sage: w, x, y = SR.var('w x y')
+        sage: min_pts = contributing_points_combinatorial_smooth(
+        ....:     1 / (1 - w*(y + x + x^2*y + x*y^2))
+        ....: )
+        sage: sorted(min_pts)
+        [[-1/4, -1, -1], [1/4, 1, 1]]
+    """
+
+    if isinstance(r, dict):
+        r = _dict_to_variable_order(F, r)
+
+    G, H, variable_map = _prepare_symbolic_fraction(F)
+    variables = list(variable_map.values())
+    return _contributing_points_combinatorial_smooth(G, H, variables, r, linear_form)
+
+def _contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_form=None):
     r"""Compute contributing points of a multivariate
     rational function `F=G/H` admitting a finite number of critical points.
     Assumes that the singular variety of `F` is smooth and the function has a combinatorial expansion.
@@ -327,22 +394,7 @@ def contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_for
     separates the solutions of an intermediate polynomial system with high probability.
     This separation step can fail, but (assuming F has a finite number of critical points)
     the code can be rerun until a separating form is found.
-
-    EXAMPLES::
-
-        sage: from sage_acsv import contributing_points_combinatorial_smooth
-        sage: R.<w, x, y, lambda_, t, u_> = QQ[]
-        sage: min_pts = contributing_points_combinatorial_smooth(
-        ....:     1,
-        ....:     1 - w*(y + x + x^2*y + x*y^2),
-        ....:     [w, x, y],
-        ....: )
-        sage: sorted(min_pts)
-        [[-1/4, -1, -1], [1/4, 1, 1]]
     """
-
-    if isinstance(r, dict):
-        r = _dict_to_variable_order(G/H, r)
 
     G, H, variable_map = _prepare_symbolic_fraction(G/H)
     variables = list(variable_map.values())
