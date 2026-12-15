@@ -295,4 +295,28 @@ caused the transversality shortcut loop to stop early.
     sage: R.<x,y> = PolynomialRing(QQ, ['x', 'y'])
     sage: has_global_transverse_factorization((x-1)*(y-1)*(x+y-2), [x,y])
     False
+
+Test for the issue "Handle a simple univariate pole at higher precision". Check that univariate generating functions
+don't break on the main public API.
+
+::
+
+    sage: x = SR.var('x')
+    sage: diagonal_asymptotics_combinatorial(1/(1-x))
+    1
+    sage: diagonal_asymptotics_combinatorial(1/(1-x), expansion_precision=100)
+    1
+
+Test for the issue "Use the reduced divisor to locate critical points at repeated poles". Ensure critical points routine
+uses square-free part of `H`.
+
+::
+
+    sage: x,y,z = SR.var("x y z")
+    sage: H = prod(1-y-j*x for j in (1,2,3))*(1-y-(4+z)*x)
+    sage: strata = [[(x, 1-y, z+4-j) for j in (1,2,3)],
+    ....:  [(x, 1-y)] + [(1-y-j*x, z+4-j) for j in (1,2,3)],
+    ....:  [(H,)]]
+    sage: sorted(critical_points(1/H**2, r=[2,1,1], whitney_strat=strata))
+    [[1/12, 1/3, 4], [2/9, 1/3, -1], [1/3, 1/3, -2], [2/3, 1/3, -3]]
 """
