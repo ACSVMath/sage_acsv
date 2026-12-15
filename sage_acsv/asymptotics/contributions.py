@@ -231,6 +231,9 @@ def _compute_asymptotic_contributions_at_points(
     A representation of the asymptotic contributions from the ``contributing_points``
     of the coefficient array of `F` along the specified direction.
     """
+    if expansion_precision not in ZZ or expansion_precision < 1:
+        raise ValueError("Expansion precision must be a positive integer")
+
     strategy = (
         PointsStrategy.TRANSVERSE
         if strategy is None

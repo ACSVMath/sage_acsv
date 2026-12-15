@@ -167,7 +167,8 @@ for a single variable 1x1 matrix no longer raises ``TypeError``.
     sage: C.matrix_rank(matrix(R, 1, 1, [x]))
     1
 
-Test for the issue "Invalid directions and expansion precision reach the solver". Passing invalid direction variables now correctly raises an error.
+Test for the issue "Invalid directions and expansion precision reach the solver". Passing invalid direction variables
+or an invalid expansion precision now correctly raises an error.
 
 ::
 
@@ -178,6 +179,10 @@ Test for the issue "Invalid directions and expansion precision reach the solver"
     Traceback (most recent call last):
     ...
     ValueError: Unknown direction variable provided in {x: 1, y: 1, z: 2}.
+    sage: diagonal_asymptotics_combinatorial(F, expansion_precision=0)
+    Traceback (most recent call last):
+    ...
+    ValueError: Expansion precision must be a positive integer
 
 Test for the issue "Polynomial point APIs lose the caller's coordinate order". Note that, without passing a dict, the assumed
 order for direction variables is what is given by ``H.variables()``.
