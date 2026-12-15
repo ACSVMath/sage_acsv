@@ -1,11 +1,12 @@
 from sage.all import Ideal, SR, PolynomialRing, Set
 from sage.all import prod, xgcd, jacobian
 from sage.arith.functions import lcm
+from sage.rings.rational_field import QQ
 from sage.symbolic.operators import add_vararg
 
 from copy import copy
 
-from sage_acsv.helpers.utils import _rational_function_reduce
+from sage_acsv.helpers.utils import _prepare_symbolic_fraction, _rational_function_reduce
 
 
 def get_nullstellensatz_certificate(R, Hs, multiplicities):
@@ -207,13 +208,41 @@ def compute_algebraic_dependence_decomposition(R, G, H):
     return decomp
 
 
-def compute_leinartas_decomposition(R, G, H):
-    r"""Computes a Leinartas decomposition of the rational function `G/H`.
+def compute_leinartas_decomposition(F):
+    r"""Computes a Leinartas decomposition of the rational function `F`.
 
     An Leinartas decomposition for `G/H` is a sum of rational functions of the
     form `G/H = \sum_{k}\frac{p_k}{q_{k_1}^{e_{k_1}}\dots q_{k_i}^{e_{k_i}}` such that
     `q_{k_1},\dots,q_{k_i}` are algebraically independent factors of `H`  that do not
     generate the ideal `R`.
+
+    INPUT:
+    * ``F`` -- A symbolic rational function.
+
+    OUTPUT:
+
+    A list of tuples ``(G_i,H_i)``.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.decomposition import compute_leinartas_decomposition
+        sage: x, y, z = SR.var('x y z')
+        sage: compute_leinartas_decomposition(1/(x*y*z*(x*y+z)))
+        [(1, x*y*z^2), (-1, x*y*z^2 + z^3)]
+        sage: compute_leinartas_decomposition(1/((x-1)*(x+1)))
+        [(-1, 2*x + 2), (1, 2*x - 2)]
+    """
+
+    G, H = F.numerator(), F.denominator()
+    vs = list(SR(F).variables())
+    R = PolynomialRing(QQ, vs)
+    G, H = R(G), R(H)
+    vs = [R(v) for v in vs]
+    return _leinartas_decomposition(R, G, H)
+
+
+def _leinartas_decomposition(R, G, H):
+    r"""Computes a Leinartas decomposition of the rational function `G/H`.
 
     INPUT:
     * ``R`` -- A ``PolynomialRing``.
@@ -222,16 +251,6 @@ def compute_leinartas_decomposition(R, G, H):
     OUTPUT:
 
     A list of tuples ``(G_i,H_i)`` where ``G_i, H_i`` are in ``R``.
-
-    EXAMPLES::
-
-        sage: from sage_acsv.decomposition import compute_leinartas_decomposition
-        sage: R.<x,y,z> = PolynomialRing(QQ, 3)
-        sage: compute_leinartas_decomposition(R, 1, (x*y*z*(x*y+z)))
-        [(1, x*y*z^2), (-1, x*y*z^2 + z^3)]
-        sage: R.<x> = PolynomialRing(QQ, 1)
-        sage: compute_leinartas_decomposition(R, 1, (x-1)*(x+1))
-        [(-1, 2*x + 2), (1, 2*x - 2)]
     """
     if H.is_zero():
         raise ZeroDivisionError("zero denominator")
@@ -255,9 +274,37 @@ def compute_leinartas_decomposition(R, G, H):
 
     return decomp
 
+def compute_cohomology_decomposition(F):
+    r"""Computes a cohomology decomposition of the rational function `F`.
 
-def compute_cohomology_decomposition(R, G, H):
-    r"""Computes a cohomology decomposition of the rational function `G/H`.
+    Given a a rational function `F = G/H`, a cohomology decomposition is a rational
+    function `G'/H'` over the same ring that is de Rham cohomologous to `G/H` and whose
+    denominator contains no repeated factor.
+
+    INPUT:
+    * ``F`` -- A symbolic fraction
+
+    OUTPUT:
+
+    A tuple ``(G',H')`` where ``G_i, H_i`` are polynomials ` and ``H'`` is square-free
+
+    EXAMPLES::
+
+        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
+        sage: x, y = SR.var('x y')
+        sage: compute_cohomology_decomposition(1/((x*y-1)*(x^2+y^2-1)^2))
+        (-4/3*x^2*y^2 + 4/3*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
+    """
+    G, H = F.numerator(), F.denominator()
+    vs = list(SR(F).variables())
+    R = PolynomialRing(QQ, vs)
+    G, H = R(G), R(H)
+    vs = [R(v) for v in vs]
+    return _cohomology_decomposition(R, G, H)
+    
+
+def _cohomology_decomposition(R, G, H):
+    r"""Recursively computes a cohomology decomposition of the rational function `G/H`.
 
     Given a a rational function `G/H`, a cohomology decomposition is a rational
     function `G'/H'` over the same ring that is de Rham cohomologous to `G/H` and whose
@@ -270,13 +317,6 @@ def compute_cohomology_decomposition(R, G, H):
     OUTPUT:
 
     A tuple ``(G',H')`` where ``G_i, H_i`` are in ``R`` and ``H'`` is square-free
-
-    EXAMPLES::
-
-        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
-        sage: R.<x,y> = PolynomialRing(QQ, 2)
-        sage: compute_cohomology_decomposition(R, 1, (x*y-1)*(x^2+y^2-1)^2)
-        (-4/3*x^2*y^2 + 4/3*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
     """
     G,H = R(G),R(H)
     if not H:
@@ -357,7 +397,7 @@ def compute_cohomology_decomposition(R, G, H):
     # Now decompose each term
     for num, denom, mults in tmp_terms:
         denom = prod([denom[i] ** mults[i] for i in range(len(denom))])
-        decomp_terms.append(compute_cohomology_decomposition(R, num, R(denom)))
+        decomp_terms.append(_cohomology_decomposition(R, num, R(denom)))
 
     newH = lcm([H_ for _, H_ in decomp_terms])
     newG = sum((R(g)*(newH//R(h)) for g,h in decomp_terms), R.zero())

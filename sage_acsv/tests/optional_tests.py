@@ -235,8 +235,8 @@ workaround to the univariate lift issue, which has now been fixed.
 ::
 
     sage: from sage_acsv.decomposition import compute_cohomology_decomposition
-    sage: R.<x> = PolynomialRing(QQ, 'x')
-    sage: compute_cohomology_decomposition(R,R.one(),(x-1)**2*(x+1))
+    sage: x = SR.var('x')
+    sage: compute_cohomology_decomposition(1/((x-1)**2*(x+1)))
     (-1/2, x^2 - 1)
 
 Test for the issue "A constant denominator breaks algebraic-dependence decomposition". A constant denominator should now
@@ -248,7 +248,7 @@ no longer error.
     sage: from sage_acsv.decomposition import (compute_algebraic_dependence_decomposition, compute_leinartas_decomposition)
     sage: compute_algebraic_dependence_decomposition(R, R.one(), R(3))
     [(1/3, 1)]
-    sage: compute_leinartas_decomposition(R, R.one(), R(3))
+    sage: compute_leinartas_decomposition(1/3)
     [(1/3, 1)]
 
 Test for the issue "Cohomology reduction misses cancellation and loses the numerator's parent". A non-reduced rational input
@@ -256,14 +256,14 @@ no longer raises an error.
 
 ::
 
-    sage: R.<x, y> = PolynomialRing(QQ, ['x', 'y'])
+    sage: x, y = SR.var('x y')
     sage: from sage_acsv.decomposition import compute_cohomology_decomposition
-    sage: g, h = compute_cohomology_decomposition(R, R.one(), x-1)
+    sage: g, h = compute_cohomology_decomposition(1/(x-1))
     sage: g.parent(), h.parent()
-    (Multivariate Polynomial Ring in x, y over Rational Field,
-     Multivariate Polynomial Ring in x, y over Rational Field)
+    (Univariate Polynomial Ring in x over Rational Field,
+     Univariate Polynomial Ring in x over Rational Field)
     sage: q = x*x+y**3
-    sage: compute_cohomology_decomposition(R, q, q**2)
+    sage: compute_cohomology_decomposition(q/q**2)
     (1, y^3 + x^2)
 
     
