@@ -436,10 +436,33 @@ def is_contributing(
                 f"Critical point {pt} lies in non-smooth part of component {f}"
             )
 
+    # Let f range over the vanishing factors. When f'/f(0) are real and independent,
+    # the oriented cone condition is equivalent to a positive solution of a linear 
+    # system B^T lam = r/pt, where B is the matrix whose rows consistent of f'/f(0)
+    origin = {v: 0 for v in vs}
+    B = matrix(
+        [QQbar(-f.derivative(v).subs(critical_subs) / f.subs(origin)) for v in vs]
+        for f in vanishing_factors
+    )
+    if orient_by_origin and all((b in AA and b != 0) for b in B.list()) and all(ri > 0 for ri in r):
+        # Active rows of B are real, independent, and oriented at 0.
+        # Restrict this path to real, nonzero coordinates and positive r.
+        if all(b >= 0 for b in B.list()) and any(x < 0 for x in pt):
+            return False
+        J = list(B.pivots())
+        P = B.matrix_from_columns(J).transpose().inverse()
+        u = vector(AA, [AA(t)/AA(x) for t, x in zip(r, pt)])
+        lam = P * vector(AA, [u[j] for j in J])
+        if B.transpose()*lam != u or any(a < 0 for a in lam):
+            return False
+        if not allow_boundary and any(a == 0 for a in lam):
+            raise ACSVException(f"Non-generic direction at {pt}")
+        return True
+
+    # Fall back to standard polytope cone checking when the shortcut above fails
     # For non-minimal points, naive normalization can lead to a change in orientation. We determine
     # orientation prior to any normalization.
     if orient_by_origin:
-        origin = {v: 0 for v in vs}
         normal_rows = []
         for f in vanishing_factors:
             f_at_origin = f.subs(origin)

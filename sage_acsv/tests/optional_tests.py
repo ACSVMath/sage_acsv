@@ -29,9 +29,9 @@ no longer raises an ``ArithmeticError`` in the output formatter.
     sage: x, y = SR.var('x y')
     sage: F = 1/(1-x)**2 + 1/(1-y)**2 + 1/((1-x/2)*(1-y))
     sage: diagonal_asymptotics_combinatorial(F)
-    (1/2)^n + O((1/2)^n*n^(-1))
+    (1/2)^n
     sage: diagonal_asymptotics_hyperplane(F)
-    (1/2)^n + O((1/2)^n*n^(-1))
+    (1/2)^n
 
 Test for the issue "Symbolically equivalent expressions truncate differently". The same symbolic expression now
 truncates consistently regardless of how it is represented.
@@ -104,7 +104,7 @@ normalization makes the exponent rational and no failure is reported.
     sage: x, y = R.gens()
     sage: H = (1-2*x-2*y)*(1+x+4*y)
     sage: s = AA(2).sqrt()
-    sage: points, next = contributing_points_hyperplane(R.one(), H, [x,y], r=[s,s])
+    sage: points, next = contributing_points_hyperplane(1/H, r=[s,s])
     sage: sorted(points), next
     ([[-1/2, -1/8], [1/4, 1/4]], [[1, -1/2]])
 
@@ -192,8 +192,8 @@ order for direction variables is what is given by ``H.variables()``.
     sage: R.<x,y> = PolynomialRing(QQ, ['x', 'y'])
     sage: x, y = R.gens()
     sage: H = 1-x-2*y
-    sage: for vs, r in (([y,x],[1,2]), ([x,y],{x:2,y:1})):
-    ....:    print(contributing_points_hyperplane(R.one(), H, vs, r=r))
+    sage: for r in ([1,2], {x:2,y:1}):
+    ....:    print(contributing_points_hyperplane(1/H, r=r))
     ([[1/3, 1/3]], [])
     ([[2/3, 1/6]], [])
 

@@ -279,7 +279,9 @@ def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     This separation step can fail, but (assuming F has a finite number of critical points)
     the code can be rerun until a separating form is found.
     """
-    timer = Timer()
+    cps = critical_points(
+        G/H, r, linear_form
+    )
 
     timer = Timer()
     (
@@ -294,22 +296,17 @@ def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
 
     G, H = G.change_ring(QQbar), H.change_ring(QQbar)
     vs = [v.change_ring(QQbar) for v in vs]
-    Hs = [f for f, _ in H.factor()]
+    H_factored = list(H.factor())
+    Hs = [f for f, _ in H_factored]
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
 
     r = [QQbar(r_variable_values.get(ri, ri)) for ri in r]
-
-    # Find critical points
-    timer.checkpoint()
-    cps = critical_points(
-        G/H, r, linear_form
-    )
+    
     timer.checkpoint("Critical Points")
 
-    
     minimal_contributing_points, next_contributing_points = _filter_contributing_points_by_height(
         cps,
         H,

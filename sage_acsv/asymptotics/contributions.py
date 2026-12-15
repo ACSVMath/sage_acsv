@@ -442,14 +442,6 @@ def _compute_transverse_terms(
             "These points will have expansion_precision set to 1."
         )
 
-    if all(
-        hyperplane and
-        data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE and
-        expansion_precision > sum(data.multiplicities) - d
-        for data in cps_data
-    ):
-        strip_error = True
-
     terms = []
     vanishing_terms = []
     error_degree = None
@@ -526,6 +518,8 @@ def _compute_transverse_terms(
             and data.local_precision > sum(multiplicities) - d
         ):
             tail = True
+        if hyperplane and data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
+            tail = degree is None or data.local_precision > degree
         term = Term(
             constant*expansion,
             (pi ** (s - d)).sqrt(),
@@ -541,6 +535,8 @@ def _compute_transverse_terms(
         if not tail:
             error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
+    if hyperplane:
+        strip_error = all(t.tail for t in terms + vanishing_terms)
     return terms, vanishing_terms, error_degree, strip_error
 
 
@@ -644,10 +640,9 @@ def _compute_asymptotics_at_points_hyperplane(
 
     lower_levels = _group_points_by_height(next_contributing_points, r)
     blocked_level = None # highest level where precise asymptotics cannot be computed
-    H_factors = None
+    H_factors_with_multiplicities = list(H.factor())
+    H_factors = [f for f, _ in H_factors_with_multiplicities]
     while not terms and vanishing_terms and lower_levels:
-        if H_factors is None:
-            H_factors = [f for f, _ in H.factor()]
         if not all(
             _is_generic_contributing_point(H_factors, vs, cp, r) for cp in lower_levels[0]
         ):
@@ -684,8 +679,8 @@ def _compute_asymptotics_at_points_hyperplane(
         for next_cp in (cp for level in lower_levels for cp in level):
             subs_dict = {vs[i]: next_cp[i] for i in range(d)}
             height = prod([abs(vi)**ri for (vi, ri) in zip(next_cp, r)])
-            s = sum([f.subs(subs_dict) == 0 for f, _ in H.factor()])
-            multiplicities = [p for f, p in H.factor() if f.subs(subs_dict) == 0]
+            s = sum([f.subs(subs_dict) == 0 for f in H_factors])
+            multiplicities = [p for f, p in H_factors_with_multiplicities if f.subs(subs_dict) == 0]
             result = result + (((1 / abs(height)) ** n) * (n ** (QQ((-s - d) / 2 + sum(multiplicities))))).O()
 
     timer.checkpoint("Final Asymptotics")

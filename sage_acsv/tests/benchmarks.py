@@ -135,13 +135,13 @@ Unordered decompositions into two three-dimensional vectors. Another large examp
     sage: r = {x:2, y:1, z:3}
     sage: terms, points = diagonal_asymptotics_combinatorial(F, r=r, return_points=True, expansion_precision=1, output_format="terms")
     sage: sorted(terms)
-    [Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=False),
-     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=False),
-     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=False),
-     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=False),
+    [Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=True),
+     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=True),
+     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=True),
+     Term(coefficient=1/16, pi_factor=1, base=-1, power=0, tail=True),
      Term(coefficient=1/16, pi_factor=1, base=1, power=0, tail=True),
-     Term(coefficient=1/16, pi_factor=1, base=1, power=0, tail=False),
-     Term(coefficient=1/16, pi_factor=1, base=1, power=0, tail=False),
+     Term(coefficient=1/16, pi_factor=1, base=1, power=0, tail=True),
+     Term(coefficient=1/16, pi_factor=1, base=1, power=0, tail=True),
      Term(coefficient=3, pi_factor=1, base=1, power=3, tail=False)]
     sage: sorted(points)
     [[-1, -1, -1],
