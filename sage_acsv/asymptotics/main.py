@@ -560,7 +560,7 @@ def diagonal_asymptotics_combinatorial(
                 output_format=output_format,
             )
         except ACSVException as e:
-            if "unsupported for irrational directions" not in str(e):
+            if not e.retry_with_new_strategy:
                 raise e
 
     H_sing = Ideal([R(H)] + [R(H.derivative(v)) for v in vs])

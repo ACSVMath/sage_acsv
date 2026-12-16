@@ -1,5 +1,6 @@
 from copy import copy
 
+from sage.misc.misc_c import prod
 from sage.arith.misc import gcd
 from sage.functions.other import ceil
 from sage.misc.prandom import randint
@@ -223,3 +224,10 @@ def _process_linear_form_input(linear_form, variable_map):
         linear_form = SR(linear_form).subs(variable_map)
 
     return linear_form
+
+def _point_height(pt, r):
+    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
+    try:
+        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
+    except (TypeError, ValueError):
+        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))

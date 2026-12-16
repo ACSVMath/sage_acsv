@@ -30,6 +30,7 @@ from sage_acsv.helpers.factorization import (
 from sage_acsv.helpers.utils import (
     _collapse_zero_part,
     _dict_to_variable_order,
+    _point_height,
     _prepare_symbolic_fraction,
     _rational_function_reduce,
 )
@@ -548,14 +549,6 @@ def _compute_transverse_terms(
     if hyperplane:
         strip_error = all(t.tail for t in terms + vanishing_terms)
     return terms, vanishing_terms, error_degree, strip_error
-
-
-def _point_height(pt, r):
-    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
-    try:
-        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
-    except (TypeError, ValueError):
-        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))
 
 
 def _group_points_by_height(points, r):

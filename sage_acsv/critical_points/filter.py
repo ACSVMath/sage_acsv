@@ -11,6 +11,7 @@ from sage_acsv.helpers import (
     is_contributing,
 )
 from sage_acsv.helpers.factorization import compute_transverse_factorization_at_point
+from sage_acsv.helpers.utils import _point_height
 
 def _filter_positive_real_minimal_contributing_point(solutions_by_dimension, H, vs, r):
     r"""Filters critical point solutions for a unique real positive minimal contributing point.
@@ -113,7 +114,7 @@ def _filter_contributing_points_by_height(points, H, vs, r):
     r_normalized = [ri/r[0] for ri in r]
     irrational_r = any(ri not in QQ for ri in r_normalized)
     # Sort all critical points by height
-    cps_by_height = [(pt, prod([SR(abs(vi))**ri for (vi, ri) in zip(pt, r_normalized)])) for pt in points]
+    cps_by_height = [(pt, _point_height(pt, r_normalized)) for pt in points]
     cps_by_height.sort(key=lambda x: x[1])
 
     minimal_contributing_points = []
@@ -149,7 +150,7 @@ def _filter_contributing_points_by_height(points, H, vs, r):
                 # If direction is irrational, we actually can't compare heights exactly
                 raise ACSVException(
                     "The contributing points routine for hyperplanes is currently unsupported for irrational directions. " \
-                    "Use the standard routine if it is known to be combinatorial."
+                    "Use the standard routine if it is known to be combinatorial.", retry_with_new_strategy=True
                 )
             else:
                 next_contributing_points.append(cp)

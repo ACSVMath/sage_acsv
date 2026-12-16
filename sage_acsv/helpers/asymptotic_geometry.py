@@ -445,7 +445,7 @@ def is_contributing(
         for f in vanishing_factors:
             f0 = f.subs(origin)
             if f0 == 0:
-                raise ACSVException(f"Cannot orient {f} at the origin")
+                raise ACSVException(f"Cannot orient {f} at the origin", retry_with_new_strategy=True)
             B_rows.append([QQbar(-f.derivative(v).subs(critical_subs)/f0)
                         for v in vs])
         B = matrix(B_rows)
@@ -481,7 +481,7 @@ def is_contributing(
             f_at_origin = f.subs(origin)
             if f_at_origin == 0:
                 raise ACSVException(
-                    f"Cannot orient the log-normal of {f}, which vanishes at the origin."
+                    f"Cannot orient the log-normal of {f}, which vanishes at the origin.", retry_with_new_strategy=True
                 )
             normal_rows.append(
                 [
@@ -522,7 +522,11 @@ def is_contributing(
         )
 
     if any(QQbar(a).imag() != 0 for row in normals for a in row):
-        raise ACSVException("Dominant complex normal cone needs a contour certificate")
+        raise ACSVException(
+            "Dominant complex normal cone needs a contour certificate. " \
+            "Use the standard routine if it is known to be combinatorial.", 
+            retry_with_new_strategy=True
+        )
 
     normals = normals.change_ring(AA)
 
