@@ -297,9 +297,8 @@ def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     G, H = ordered(G), ordered(H)
     vs = list(ordered.gens())
 
-    cps = critical_points(ordered(G)/ordered(H), r, linear_form)
-
     timer = Timer()
+    cps = critical_points(ordered(G)/ordered(H), r, linear_form)
 
     G, H = G.change_ring(QQbar), H.change_ring(QQbar)
     vs = [v.change_ring(QQbar) for v in vs]

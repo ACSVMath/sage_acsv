@@ -686,9 +686,10 @@ def _compute_asymptotics_at_points_hyperplane(
         for next_cp in (cp for level in lower_levels for cp in level):
             subs_dict = {vs[i]: next_cp[i] for i in range(d)}
             height = prod([abs(vi)**ri for (vi, ri) in zip(next_cp, r)])
-            s = sum([f.subs(subs_dict) == 0 for f in H_factors])
-            multiplicities = [p for f, p in H_factors_with_multiplicities if f.subs(subs_dict) == 0]
-            result = result + (((1 / abs(height)) ** n) * (n ** (QQ((-s - d) / 2 + sum(multiplicities))))).O()
+            multiplicities = [p for f,p in H_factors_with_multiplicities if f.subs(subs_dict) == 0]
+            s = len(multiplicities)
+            power = sum(multiplicities) - QQ(d+s)/2
+            result = result + (((1 / abs(height)) ** n) * (n ** power)).O()
 
     timer.checkpoint("Final Asymptotics")
 
