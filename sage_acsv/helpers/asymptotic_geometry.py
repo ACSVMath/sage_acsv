@@ -376,7 +376,7 @@ def is_contributing(
     r"""Determines if a critical point ``pt`` such that the singular
     variety has transverse square-free factorization
     is contributing; that is, whether `r` is in the interior
-    of the scaled log-normal cone of ``factors`` at ``pt``
+    of the scaled log-normal cone of ``factors`` at ``pt``.
 
     INPUT:
 
@@ -438,13 +438,18 @@ def is_contributing(
 
     # Let f range over the vanishing factors. When f'/f(0) are real and independent,
     # the oriented cone condition is equivalent to a positive solution of a linear 
-    # system B^T lam = r/pt, where B is the matrix whose rows consistent of f'/f(0)
+    # system B^T lam = r/pt, where B is the matrix whose rows consistent of f'/f(0).
+    # This is generally faster than the full polytope construction.
     origin = {v: 0 for v in vs}
     B = matrix(
         [QQbar(-f.derivative(v).subs(critical_subs) / f.subs(origin)) for v in vs]
         for f in vanishing_factors
     )
-    if orient_by_origin and all((b in AA and b != 0) for b in B.list()) and all(ri > 0 for ri in r):
+    if (orient_by_origin
+        and all(b in AA for b in B.list())
+        and all(x in AA and x != 0 for x in pt)
+        and all(ri > 0 for ri in r)
+    ):
         # Active rows of B are real, independent, and oriented at 0.
         # Restrict this path to real, nonzero coordinates and positive r.
         if all(b >= 0 for b in B.list()) and any(x < 0 for x in pt):

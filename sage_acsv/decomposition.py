@@ -293,12 +293,20 @@ def compute_cohomology_decomposition(F):
         sage: from sage_acsv.decomposition import compute_cohomology_decomposition
         sage: x, y = SR.var('x y')
         sage: compute_cohomology_decomposition(1/((x*y-1)*(x^2+y^2-1)^2))
-        (-4/3*x^2*y^2 + 4/3*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
+        (-4/3*(x*y - 1)*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
+
+    `G` can take on symbolic exponents.
+
+        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
+        sage: x, y, n = var('x y n')
+        sage: G, H = x^(-n-1)*y^(-n-1), (1-x-y)^2
+        sage: compute_cohomology_decomposition(G/((1-x-y)^2))
+        (-(n + 1)*x^(-n - 2)*y^(-n - 1), x + y - 1)
     """
     G, H = F.numerator(), F.denominator()
     vs = list(SR(F).variables())
     R = PolynomialRing(QQ, vs)
-    G, H = R(G), R(H)
+    H = R(H)
     vs = [R(v) for v in vs]
     return _cohomology_decomposition(R, G, H)
     
@@ -318,11 +326,11 @@ def _cohomology_decomposition(R, G, H):
 
     A tuple ``(G',H')`` where ``G_i, H_i`` are in ``R`` and ``H'`` is square-free
     """
-    G,H = R(G),R(H)
     if not H:
         raise ZeroDivisionError("zero denominator")
     g = G.gcd(H)
-    G,H = G//g,H//g
+    G, H = (G/g).simplify(), H/g
+    H = R(H)
     if H.is_unit() or all(e == 1 for _,e in H.factor()):
         return G,H
 
@@ -400,5 +408,5 @@ def _cohomology_decomposition(R, G, H):
         decomp_terms.append(_cohomology_decomposition(R, num, R(denom)))
 
     newH = lcm([H_ for _, H_ in decomp_terms])
-    newG = sum((R(g)*(newH//R(h)) for g,h in decomp_terms), R.zero())
+    newG = sum((g*(newH//R(h)) for g,h in decomp_terms), R.zero())
     return newG, R(newH)
