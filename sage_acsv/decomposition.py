@@ -34,13 +34,13 @@ def get_nullstellensatz_certificate(R, Hs, multiplicities):
         sage: get_nullstellensatz_certificate(R, [1-x,1-y,1-x-y], [1,1,2])
         [x + 1, 2*x + y - 1, 1]
     """
-    Id = Ideal([H**m for H, m in zip(Hs, multiplicities)])
+    powers = [H**m for H,m in zip(Hs, multiplicities)]
+    Id = Ideal(powers)
     if R.one() in Id:
         if hasattr(R.one(), "lift"):
             return R.one().lift(Id)
-        else:
-            bezout = xgcd(Hs)
-            return [f/bezout[0] for f in bezout[1:]]
+        g, *coeffs = xgcd(powers)
+        return [f/g for f in coeffs]
     return None
 
 
@@ -65,6 +65,14 @@ def compute_nullstellensatz_decomposition(R, G, H):
         sage: R.<x,y> = PolynomialRing(QQ, 2)
         sage: compute_nullstellensatz_decomposition(R, 1, x*y*(x+1))
         [(-1, x*y + y), (1, x*y)]
+
+    Test for the univariate case, which uses Bezout's identity (requires Sage 10.5 or later).
+
+        sage: # optional -- 10.5
+        sage: R.<t> = PolynomialRing(QQ, 't')
+        sage: H = (1-t)**2 * (1-2*t)
+        sage: compute_nullstellensatz_decomposition(R, R.one(), H)
+        [(2*t - 3, t^2 - 2*t + 1), (-2, t - 1/2)]
     """
     G, H = _rational_function_reduce(G, H)
 

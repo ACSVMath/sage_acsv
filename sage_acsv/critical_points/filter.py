@@ -109,7 +109,7 @@ def _filter_contributing_points_by_height(points, H, vs, r):
     A list of contributing points of largest height, and a list of all other contributing points.
     """
     H_factored = list(H.factor())
-    Hs = [f for f, _ in H_factored]
+    Hs = [H.parent()(f) for f, _ in H_factored] # Sage 10.2 factoring bug
     r_normalized = [ri/r[0] for ri in r]
     irrational_r = any(ri not in QQ for ri in r_normalized)
     # Sort all critical points by height

@@ -588,9 +588,9 @@ def compute_hessian(H, variables, r, critical_point=None):
     )
 
     try:
-        V = [QQ(r[k] / r[-1]) for k in range(d)]
-    except (ValueError, TypeError):
-        V = [AA(r[k] / r[-1]) for k in range(d)]
+        V = [QQ(u) / QQ(r[-1]) for u in r]
+    except (TypeError, ValueError):
+        V = [AA(u) / AA(r[-1]) for u in r]
 
     # Build (d-1) x (d-1) Matrix for Hessian
     hessian = [

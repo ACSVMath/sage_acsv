@@ -81,6 +81,7 @@ def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
     if IX.is_zero():
         return True
 
+    IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)
 
@@ -107,7 +108,8 @@ def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
             if compute_dimension(D) <= k:
                 break
         else:
-            if compute_dimension(IX + Ideal(R, A.minors(k+1))) > k:
+            D = restrict(IX + Ideal(R, A.minors(k + 1)))
+            if compute_dimension(D) > k:
                 return False
 
     return True

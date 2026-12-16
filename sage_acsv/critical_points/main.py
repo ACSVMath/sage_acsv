@@ -1,6 +1,9 @@
 
 from sage.rings.integer_ring import ZZ
+from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import QQbar
+from sage.rings.rational_field import QQ
+
 
 from sage_acsv.critical_points.data import CriticalPointProblem
 from sage_acsv.critical_points.filter import (
@@ -247,6 +250,10 @@ def contributing_points_hyperplane(F, r=None, linear_form=None):
     if isinstance(r, dict):
         r = _dict_to_variable_order(F, r)
 
+    if r is None:
+        n = len(F.variables())
+        r = [1 for _ in range(n)]
+
     G, H, variable_map = _prepare_symbolic_fraction(F)
     variables = list(variable_map.values())
     return _contributing_points_hyperplane(G, H, variables, r, linear_form)
@@ -279,31 +286,23 @@ def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
     This separation step can fail, but (assuming F has a finite number of critical points)
     the code can be rerun until a separating form is found.
     """
-    cps = critical_points(
-        G/H, r, linear_form
-    )
+
+    ordered = PolynomialRing(QQ, len(vs), vs)
+    G, H = ordered(G), ordered(H)
+    vs = list(ordered.gens())
+
+    cps = critical_points(ordered(G)/ordered(H), r, linear_form)
 
     timer = Timer()
-    (
-        expanded_R,
-        vs,
-        _,
-        r,
-        r_variable_values,
-    ) = _prepare_expanded_polynomial_ring(vs, direction=r)
-
-    G, H = expanded_R(G), expanded_R(H)
 
     G, H = G.change_ring(QQbar), H.change_ring(QQbar)
     vs = [v.change_ring(QQbar) for v in vs]
     H_factored = list(H.factor())
-    Hs = [f for f, _ in H_factored]
+    Hs = [H.parent()(f) for f, _ in H_factored] # Sage 10.2 factoring bug
     if H.subs({v: 0 for v in H.variables()}) == 0:
         raise ValueError("Denominator vanishes at 0.")
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
-
-    r = [QQbar(r_variable_values.get(ri, ri)) for ri in r]
     
     timer.checkpoint("Critical Points")
 
