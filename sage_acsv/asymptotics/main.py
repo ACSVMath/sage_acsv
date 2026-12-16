@@ -530,6 +530,9 @@ def diagonal_asymptotics_combinatorial(
         n = len(H.variables())
         r = [1 for _ in range(n)]
 
+    if len(r) != len(vs) or any(AA(t) <= 0 for t in r):
+        raise ValueError("Expected one positive direction entry per variable")
+
     try:
         r = [QQ(ri) for ri in r]
     except (ValueError, TypeError):
@@ -706,10 +709,13 @@ def diagonal_asymptotics_hyperplane(
         r = [AA(ri) for ri in r]
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
+    linear_form = _process_linear_form_input(linear_form, variable_map)
     vs = list(variable_map.values())
     R = PolynomialRing(QQ, vs)
     vs = [R(v) for v in vs]
 
+    if len(r) != len(vs) or any(AA(t) <= 0 for t in r):
+        raise ValueError("Expected one positive direction entry per variable")
 
     # Make sure G and H are coprime, and that H does not vanish at 0
     G, H = _rational_function_reduce(G, H)

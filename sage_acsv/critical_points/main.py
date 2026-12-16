@@ -1,7 +1,7 @@
 
 from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
-from sage.rings.qqbar import QQbar
+from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
 
 
@@ -84,6 +84,9 @@ def contributing_points_combinatorial(
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
     variables = list(variable_map.values())
+    if r is not None and (len(r) != len(variables) or any(AA(t) <= 0 for t in r)):
+        raise ValueError("Expected one positive direction entry per variable")
+
     whitney_strat = _process_whitney_stratification_input(whitney_strat, variable_map)
     linear_form = _process_linear_form_input(linear_form, variable_map)
 
@@ -255,7 +258,10 @@ def contributing_points_hyperplane(F, r=None, linear_form=None):
         r = [1 for _ in range(n)]
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
+    linear_form = _process_linear_form_input(linear_form, variable_map)
     variables = list(variable_map.values())
+    if len(r) != len(variables) or any(AA(t) <= 0 for t in r):
+        raise ValueError("Expected one positive direction entry per variable")
     return _contributing_points_hyperplane(G, H, variables, r, linear_form)
 
 def _contributing_points_hyperplane(G, H, vs, r=None, linear_form=None):
@@ -360,7 +366,10 @@ def contributing_points_combinatorial_smooth(F, r=None, linear_form=None):
         r = _dict_to_variable_order(F, r)
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
+    linear_form = _process_linear_form_input(linear_form, variable_map)
     variables = list(variable_map.values())
+    if r is not None and (len(r) != len(variables) or any(AA(t) <= 0 for t in r)):
+        raise ValueError("Expected one positive direction entry per variable")
     return _contributing_points_combinatorial_smooth(G, H, variables, r, linear_form)
 
 def _contributing_points_combinatorial_smooth(G, H, variables, r=None, linear_form=None):
