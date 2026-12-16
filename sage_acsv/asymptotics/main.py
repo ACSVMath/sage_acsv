@@ -321,7 +321,9 @@ def diagonal_asymptotics_combinatorial(
       compute in the asymptotic expansion. Defaults to 1, which only computes
       the leading term.
     * ``return_points`` -- (Optional) If ``True``, also returns the coordinates of
-      minimal critical points. By default ``False``.
+      critical points used in leading asymptotic computations. Generally, this will be a list of 
+      minimal critical points. In the hyperplane case, we may be able to compute asymptotics
+      from non-minimal points when the leading coefficient vanishes. By default ``False``.
     * ``output_format`` -- (Optional) A string or
       :class:`.ACSVSettings.Output` specifying the way the asymptotic growth
       is returned. Allowed values currently are:
@@ -622,8 +624,9 @@ def diagonal_asymptotics_hyperplane(
     * ``expansion_precision`` -- (Optional) A positive integer, the number of terms to
       compute in the asymptotic expansion. Defaults to 1, which only computes
       the leading term.
-    * ``return_points`` -- (Optional) If ``True``, also returns the coordinates of
-      minimal critical points. By default ``False``.
+    * (Optional) If ``True``, also returns the coordinates of
+      critical points used in leading asymptotic computations. We may be able to compute asymptotics
+      from non-minimal points when the leading coefficient vanishes. By default ``False``.
     * ``output_format`` -- (Optional) A string or
       :class:`.ACSVSettings.Output` specifying the way the asymptotic growth
       is returned. Allowed values currently are:
@@ -680,6 +683,12 @@ def diagonal_asymptotics_hyperplane(
 
         sage: diagonal_asymptotics_hyperplane(1/((1+x/3+2*y/3)*(1-2*x/3-y/3)))
         8/9/sqrt(pi)*(8/9)^n*n^(-1/2) + O((8/9)^n*n^(-3/2))
+    
+    Contribution from minimal point vanishes; the next height contributing point is used to compute
+    leading asymptotics.
+
+        sage: diagonal_asymptotics_hyperplane(2*y*(2*x-2*x*y+y)/((3-2*x)*(3-2*y)*(3-y)), return_points=True)
+        (2/3*(2/9)^n, [[3/2, 3/2], [3/2, 3]])
 
     Should fail if H is not a hyperplane arrangement::
 
@@ -730,7 +739,7 @@ def diagonal_asymptotics_hyperplane(
         G, H, vs, r, linear_form=linear_form
     )
 
-    result = _compute_asymptotic_contributions_at_points(
+    result, used_points = _compute_asymptotic_contributions_at_points(
         G, H,
         vs,
         r,
@@ -738,10 +747,11 @@ def diagonal_asymptotics_hyperplane(
         next_contributing_points,
         expansion_precision,
         output_format,
+        return_used_points=True,
         strategy=PointsStrategy.HYPERPLANE
     )
 
     if return_points:
-        return result, minimal_contributing_points
+        return result, used_points
 
     return result
