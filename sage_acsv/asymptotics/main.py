@@ -99,7 +99,7 @@ Here is the asymptotic growth of the Delannoy numbers:
 ::
 
     sage: F8 = 1/(1 - x^7)
-    sage: diagonal_asymptotics_combinatorial(F8)
+    sage: diagonal_asymptotics_combinatorial(F8)  # abs tol 1e-15
     1/7 + 1/7*(e^(I*arg(-0.2225209339563144? + 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.2225209339563144? - 0.9749279121818236?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? + 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(-0.9009688679024191? - 0.4338837391175581?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? + 0.7818314824680299?*I)))^n + 1/7*(e^(I*arg(0.6234898018587335? - 0.7818314824680299?*I)))^n + O(n^(-1))
 
 This example is for a generating function whose singularities have
@@ -121,6 +121,7 @@ from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.qqbar import AA, QQbar
 from sage.rings.rational_field import QQ
+from sage_acsv.data.exceptions import ACSVException
 from sage_acsv.groebner.functions import compute_dimension
 
 from .contributions import (
@@ -129,8 +130,8 @@ from .contributions import (
 )
 from sage_acsv.critical_points.main import (
     _find_contributing_points_combinatorial,
-    contributing_points_combinatorial_smooth,
-    contributing_points_hyperplane,
+    _contributing_points_combinatorial_smooth,
+    _contributing_points_hyperplane,
 )
 from sage_acsv.debug import acsv_logger
 from sage_acsv.settings import ACSVSettings
@@ -246,7 +247,7 @@ def _diagonal_asymptotics_combinatorial_smooth(
         raise ValueError("Denominator vanishes at 0.")
 
     # Find minimal critical points in Kronecker Representation
-    min_crit_pts = contributing_points_combinatorial_smooth(
+    min_crit_pts = _contributing_points_combinatorial_smooth(
         G, H, vs, r=r, linear_form=linear_form
     )
 
@@ -320,7 +321,9 @@ def diagonal_asymptotics_combinatorial(
       compute in the asymptotic expansion. Defaults to 1, which only computes
       the leading term.
     * ``return_points`` -- (Optional) If ``True``, also returns the coordinates of
-      minimal critical points. By default ``False``.
+      critical points used in leading asymptotic computations. Generally, this will be a list of 
+      minimal critical points. In the hyperplane case, we may be able to compute asymptotics
+      from non-minimal points when the leading coefficient vanishes. By default ``False``.
     * ``output_format`` -- (Optional) A string or
       :class:`.ACSVSettings.Output` specifying the way the asymptotic growth
       is returned. Allowed values currently are:
@@ -529,6 +532,9 @@ def diagonal_asymptotics_combinatorial(
         n = len(H.variables())
         r = [1 for _ in range(n)]
 
+    if len(r) != len(vs) or any(AA(t) <= 0 for t in r):
+        raise ValueError("Expected one positive direction entry per variable")
+
     try:
         r = [QQ(ri) for ri in r]
     except (ValueError, TypeError):
@@ -544,14 +550,18 @@ def diagonal_asymptotics_combinatorial(
         raise ValueError("Denominator vanishes at 0.")
 
     if all(f.degree() == 1 for f, _ in R(H).factor()):
-        return diagonal_asymptotics_hyperplane(
-            F,
-            r=r,
-            linear_form=linear_form,
-            expansion_precision=expansion_precision,
-            return_points=return_points,
-            output_format=output_format,
-        )
+        try:
+            return diagonal_asymptotics_hyperplane(
+                F,
+                r=r,
+                linear_form=linear_form,
+                expansion_precision=expansion_precision,
+                return_points=return_points,
+                output_format=output_format,
+            )
+        except ACSVException as e:
+            if not e.retry_with_new_strategy:
+                raise e
 
     H_sing = Ideal([R(H)] + [R(H.derivative(v)) for v in vs])
     if compute_dimension(H_sing) < 0:
@@ -614,8 +624,9 @@ def diagonal_asymptotics_hyperplane(
     * ``expansion_precision`` -- (Optional) A positive integer, the number of terms to
       compute in the asymptotic expansion. Defaults to 1, which only computes
       the leading term.
-    * ``return_points`` -- (Optional) If ``True``, also returns the coordinates of
-      minimal critical points. By default ``False``.
+    * (Optional) If ``True``, also returns the coordinates of
+      critical points used in leading asymptotic computations. We may be able to compute asymptotics
+      from non-minimal points when the leading coefficient vanishes. By default ``False``.
     * ``output_format`` -- (Optional) A string or
       :class:`.ACSVSettings.Output` specifying the way the asymptotic growth
       is returned. Allowed values currently are:
@@ -672,6 +683,12 @@ def diagonal_asymptotics_hyperplane(
 
         sage: diagonal_asymptotics_hyperplane(1/((1+x/3+2*y/3)*(1-2*x/3-y/3)))
         8/9/sqrt(pi)*(8/9)^n*n^(-1/2) + O((8/9)^n*n^(-3/2))
+    
+    Contribution from minimal point vanishes; the next height contributing point is used to compute
+    leading asymptotics.
+
+        sage: diagonal_asymptotics_hyperplane(2*y*(2*x-2*x*y+y)/((3-2*x)*(3-2*y)*(3-y)), return_points=True)
+        (2/3*(2/9)^n, [[3/2, 3/2], [3/2, 3]])
 
     Should fail if H is not a hyperplane arrangement::
 
@@ -701,10 +718,13 @@ def diagonal_asymptotics_hyperplane(
         r = [AA(ri) for ri in r]
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
+    linear_form = _process_linear_form_input(linear_form, variable_map)
     vs = list(variable_map.values())
     R = PolynomialRing(QQ, vs)
     vs = [R(v) for v in vs]
 
+    if len(r) != len(vs) or any(AA(t) <= 0 for t in r):
+        raise ValueError("Expected one positive direction entry per variable")
 
     # Make sure G and H are coprime, and that H does not vanish at 0
     G, H = _rational_function_reduce(G, H)
@@ -715,11 +735,11 @@ def diagonal_asymptotics_hyperplane(
     if any(f.degree() > 1 for f in Hs):
         raise ValueError("H does not define a hyperplane arrangement.")
 
-    minimal_contributing_points, next_contributing_points = contributing_points_hyperplane(
+    minimal_contributing_points, next_contributing_points = _contributing_points_hyperplane(
         G, H, vs, r, linear_form=linear_form
     )
 
-    result = _compute_asymptotic_contributions_at_points(
+    result, used_points = _compute_asymptotic_contributions_at_points(
         G, H,
         vs,
         r,
@@ -727,10 +747,11 @@ def diagonal_asymptotics_hyperplane(
         next_contributing_points,
         expansion_precision,
         output_format,
+        return_used_points=True,
         strategy=PointsStrategy.HYPERPLANE
     )
 
     if return_points:
-        return result, minimal_contributing_points
+        return result, used_points
 
     return result

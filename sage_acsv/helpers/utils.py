@@ -1,5 +1,6 @@
 from copy import copy
 
+from sage.misc.misc_c import prod
 from sage.arith.misc import gcd
 from sage.functions.other import ceil
 from sage.misc.prandom import randint
@@ -40,20 +41,22 @@ def _prepare_symbolic_fraction(F):
     return G / frac_gcd, H / frac_gcd, variable_map
 
 
-def _dict_to_variable_order(F, d, default=1):
+def _dict_to_variable_order(F, d):
     r"""Converts a direction dictionary `r` to a direction vector in the variable order
     given by `F.variables()`
 
     INPUT:
 
     * ``F`` -- A symbolic fraction
-    * ``r`` -- A direction dictionary
+    * ``d`` -- A direction dictionary
     """
 
-    vs = F.variables()
-    if default is None and any(v not in d for v in vs):
+    vs = F.denominator().variables()
+    if any(v not in d for v in vs):
         raise ValueError(f"Provided dictionary {d} is missing entries for some variables {vs}.")
-    return [d.get(v, default) for v in vs]
+    if any(v not in vs for v in d):
+        raise ValueError(f"Unknown direction variable provided in {d}.")
+    return [d.get(v, 1) for v in vs]
 
 
 def _prepare_expanded_polynomial_ring(variables, direction=None):
@@ -221,3 +224,10 @@ def _process_linear_form_input(linear_form, variable_map):
         linear_form = SR(linear_form).subs(variable_map)
 
     return linear_form
+
+def _point_height(pt, r):
+    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
+    try:
+        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
+    except (TypeError, ValueError):
+        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))

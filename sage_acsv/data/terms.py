@@ -35,7 +35,7 @@ class Term:
     tail: bool = False
 
     def __lt__(self, other):
-        return (self.base, self.power) < (other.base, other.power)
+        return (self.base, self.power, not self.tail) < (other.base, other.power, not other.tail)
 
 
 @dataclass

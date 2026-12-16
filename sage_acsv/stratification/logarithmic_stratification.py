@@ -81,6 +81,7 @@ def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
     if IX.is_zero():
         return True
 
+    IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)
 
@@ -107,6 +108,7 @@ def meets_rank_criterion(IX, A = None, restrict_to_torus=False):
             if compute_dimension(D) <= k:
                 break
         else:
+            D = restrict(IX + Ideal(R, A.minors(k + 1)))
             if compute_dimension(D) > k:
                 return False
 
@@ -150,7 +152,7 @@ def logarithmic_stratification(IX, A = None):
     IX = compute_radical(IX)
     if A is None:
         A = logarithmic_syzygys(IX)
-    if not meets_rank_criterion(IX):
+    if not meets_rank_criterion(IX, A):
         raise ACSVException("Cannot compute logarithmic stratification - rank condition not met.")
 
     return [compute_radical(Ideal(IX.gens() + A.minors(k+1))) for k in range(R.ngens())]

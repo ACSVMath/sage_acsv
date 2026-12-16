@@ -216,19 +216,18 @@ def compute_square_root_determinant_of_hessian(hessian):
 
     OUTPUT:
 
-    An algebraic number representing the square-root determinant of the hessian evaluated
+    An algebraic number with the same modulus as the square-root determinant of the hessian evaluated
     at an appropriate branch as described above.
 
     EXAMPLES:
 
-    For real positive definite Hessians (and any matrix of dimension at most
-    two) the principal square root is returned::
+    For real positive definite Hessians the principal square root is returned::
 
         sage: from sage_acsv.helpers import compute_square_root_determinant_of_hessian
         sage: compute_square_root_determinant_of_hessian(matrix(QQbar, [[2, 1], [1, 2]]))
         1.732050807568878?
 
-    In dimension three and higher the principal square root of the assembled
+    For a general matrix, the principal square root of the assembled
     scalar can lie on the wrong branch. For `M = i I_3` we have `1/\det(M) = i`, whose
     principal square root `e^{i\pi/4}` differs by a sign from the
     continuation value `(i^{-1/2})^3 = e^{-3i\pi/4}`::
@@ -283,7 +282,8 @@ def transverse_leading_normalization(Hs, vs, r, cp):
 
     EXAMPLES:
 
-    At a positive real point the normalization is a positive rational::
+    At a positive real point the normalization is a rational whose sign is consistent with the scaling of
+    the local factors::
 
         sage: from sage_acsv.helpers import transverse_leading_normalization
         sage: R.<x, y, z> = QQ[]
@@ -376,7 +376,7 @@ def is_contributing(
     r"""Determines if a critical point ``pt`` such that the singular
     variety has transverse square-free factorization
     is contributing; that is, whether `r` is in the interior
-    of the scaled log-normal cone of ``factors`` at ``pt``
+    of the scaled log-normal cone of ``factors`` at ``pt``.
 
     INPUT:
 
@@ -436,20 +436,56 @@ def is_contributing(
                 f"Critical point {pt} lies in non-smooth part of component {f}"
             )
 
+    # Fall back to standard polytope cone checking when the shortcut above fails
     # For non-minimal points, naive normalization can lead to a change in orientation. We determine
     # orientation prior to any normalization.
     if orient_by_origin:
         origin = {v: 0 for v in vs}
+        B_rows = []
+        for f in vanishing_factors:
+            f0 = f.subs(origin)
+            if f0 == 0:
+                raise ACSVException(f"Cannot orient {f} at the origin", retry_with_new_strategy=True)
+            B_rows.append([QQbar(-f.derivative(v).subs(critical_subs)/f0)
+                        for v in vs])
+        B = matrix(B_rows)
+
+        # Let f range over the vanishing factors. When f'/f(0) are real and independent,
+        # the oriented cone condition is equivalent to a positive solution of a linear 
+        # system B^T lam = r/pt, where B is the matrix whose rows consistent of f'/f(0).
+        # This is generally faster than the full polytope construction.
+        B = matrix(
+            [QQbar(-f.derivative(v).subs(critical_subs) / f.subs(origin)) for v in vs]
+            for f in vanishing_factors
+        )
+        if (all(b in AA for b in B.list())
+            and all(x in AA and x != 0 for x in pt)
+            and all(ri > 0 for ri in r)
+        ):
+            # Active rows of B are real, independent, and oriented at 0.
+            # Restrict this path to real, nonzero coordinates and positive r.
+            if all(b >= 0 for b in B.list()) and any(x < 0 for x in pt):
+                return False
+            J = list(B.pivots())
+            P = B.matrix_from_columns(J).transpose().inverse()
+            u = vector(AA, [AA(t)/AA(x) for t, x in zip(r, pt)])
+            lam = P * vector(AA, [u[j] for j in J])
+            if B.transpose()*lam != u or any(a < 0 for a in lam):
+                return False
+            if not allow_boundary and any(a == 0 for a in lam):
+                raise ACSVException(f"Non-generic direction at {pt}")
+            return True
+
         normal_rows = []
         for f in vanishing_factors:
             f_at_origin = f.subs(origin)
             if f_at_origin == 0:
                 raise ACSVException(
-                    f"Cannot orient the log-normal of {f}, which vanishes at the origin."
+                    f"Cannot orient the log-normal of {f}, which vanishes at the origin.", retry_with_new_strategy=True
                 )
             normal_rows.append(
                 [
-                    AA(
+                    QQbar(
                         -critical_subs[v]
                         * f.derivative(v).subs(critical_subs)
                         / f_at_origin
@@ -474,7 +510,7 @@ def is_contributing(
         normals = matrix(
             list(
                 [
-                    AA(
+                    QQbar(
                         f.derivative(v).subs(critical_subs)
                         * critical_subs[v]
                         / (critical_subs[vkj] * f.derivative(vkj).subs(critical_subs))
@@ -484,6 +520,15 @@ def is_contributing(
                 for vkj, f in zip(vkjs, vanishing_factors)
             )
         )
+
+    if any(QQbar(a).imag() != 0 for row in normals for a in row):
+        raise ACSVException(
+            "Dominant complex normal cone needs a contour certificate. " \
+            "Use the standard routine if it is known to be combinatorial.", 
+            retry_with_new_strategy=True
+        )
+
+    normals = normals.change_ring(AA)
 
     polytope = Polyhedron(rays=normals)
     if r not in polytope:
@@ -555,9 +600,9 @@ def compute_hessian(H, variables, r, critical_point=None):
     )
 
     try:
-        V = [QQ(r[k] / r[-1]) for k in range(d)]
-    except (ValueError, TypeError):
-        V = [AA(r[k] / r[-1]) for k in range(d)]
+        V = [QQ(u) / QQ(r[-1]) for u in r]
+    except (TypeError, ValueError):
+        V = [AA(u) / AA(r[-1]) for u in r]
 
     # Build (d-1) x (d-1) Matrix for Hessian
     hessian = [
@@ -605,6 +650,6 @@ def has_global_transverse_factorization(H, vs):
             fs + matrix([[f.derivative(v) for v in vs] for f in fs]).minors(len(fs))
         ))
         < 0
-        for combinations_k in [Combinations(factors, k) for k in range(1, len(vs)+1)] for fs in combinations_k
+        for combinations_k in [Combinations(factors, k) for k in range(1, len(vs)+2)] for fs in combinations_k
         if len(fs) >= 1
     )

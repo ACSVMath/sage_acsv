@@ -296,9 +296,12 @@ def _general_term_asymptotics_smooth(G, H, r, vs, cp, expansion_precision):
     """
 
     if expansion_precision == 1 or len(vs) == 1:
-        A = SR(-G / vs[-1] / H.derivative(vs[-1]))
-        subs_dict = {SR(v): V for (v, V) in zip(vs, cp)}
-        return [A.subs(subs_dict)] + [QQ.zero() for _ in range(expansion_precision-1)]
+        R = PolynomialRing(QQbar, len(vs), [str(v) for v in vs])
+        z = R.gen(len(vs)-1)
+        p = [QQbar(w) for w in cp]
+        subs_dict = {v: w for v, w in zip(R.gens(), cp)}
+        c = -R(G).subs(subs_dict) / (p[-1] * R(H).derivative(z).subs(subs_dict))
+        return [c] + [QQ.zero()]*(expansion_precision-1)
 
     # Convert everything to field of algebraic numbers
     d = len(vs)

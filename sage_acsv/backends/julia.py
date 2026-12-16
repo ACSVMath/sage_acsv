@@ -434,11 +434,11 @@ def run_julia(*args):
 
     INPUT:
 
-    * ``expression`` -- a string containing a Julia expression (default:
-      ``"1 + 1"``).
+    * ``expression`` -- a string containing a Julia expression.
     """
     jl = get_julia()
     try:
+        res = None
         for expression in args:
             res = jl.seval(expression)
         return res

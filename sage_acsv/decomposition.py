@@ -1,11 +1,12 @@
 from sage.all import Ideal, SR, PolynomialRing, Set
 from sage.all import prod, xgcd, jacobian
 from sage.arith.functions import lcm
+from sage.rings.rational_field import QQ
 from sage.symbolic.operators import add_vararg
 
 from copy import copy
 
-from sage_acsv.helpers.utils import _rational_function_reduce
+from sage_acsv.helpers.utils import _prepare_symbolic_fraction, _rational_function_reduce
 
 
 def get_nullstellensatz_certificate(R, Hs, multiplicities):
@@ -33,9 +34,13 @@ def get_nullstellensatz_certificate(R, Hs, multiplicities):
         sage: get_nullstellensatz_certificate(R, [1-x,1-y,1-x-y], [1,1,2])
         [x + 1, 2*x + y - 1, 1]
     """
-    Id = Ideal([H**m for H, m in zip(Hs, multiplicities)])
+    powers = [H**m for H,m in zip(Hs, multiplicities)]
+    Id = Ideal(powers)
     if R.one() in Id:
-        return R.one().lift(Id)
+        if hasattr(R.one(), "lift"):
+            return R.one().lift(Id)
+        g, *coeffs = xgcd(powers)
+        return [f/g for f in coeffs]
     return None
 
 
@@ -60,6 +65,14 @@ def compute_nullstellensatz_decomposition(R, G, H):
         sage: R.<x,y> = PolynomialRing(QQ, 2)
         sage: compute_nullstellensatz_decomposition(R, 1, x*y*(x+1))
         [(-1, x*y + y), (1, x*y)]
+
+    Test for the univariate case, which uses Bezout's identity (requires Sage 10.5 or later).
+
+        sage: # optional -- 10.5
+        sage: R.<t> = PolynomialRing(QQ, 't')
+        sage: H = (1-t)**2 * (1-2*t)
+        sage: compute_nullstellensatz_decomposition(R, R.one(), H)
+        [(2*t - 3, t^2 - 2*t + 1), (-2, t - 1/2)]
     """
     G, H = _rational_function_reduce(G, H)
 
@@ -160,9 +173,15 @@ def compute_algebraic_dependence_decomposition(R, G, H):
         [(2, x^2*y), (-x*y - 1, x^2*y), (y, x*y + 1)]
     """
     G, H = _rational_function_reduce(G, H)
+    G, H = R(G), R(H)
 
     if len(H.factor()) == 0:
         return [(G, H)]
+    if H.is_zero():
+        raise ZeroDivisionError("zero denominator")
+    if H.is_unit():
+        c = H.constant_coefficient()
+        return [(R(G * (R.base_ring().one()/c)), R.one())]
 
     Hs, multiplicities = zip(*list(H.factor()))
 
@@ -197,13 +216,41 @@ def compute_algebraic_dependence_decomposition(R, G, H):
     return decomp
 
 
-def compute_leinartas_decomposition(R, G, H):
-    r"""Computes a Leinartas decomposition of the rational function `G/H`.
+def compute_leinartas_decomposition(F):
+    r"""Computes a Leinartas decomposition of the rational function `F`.
 
     An Leinartas decomposition for `G/H` is a sum of rational functions of the
     form `G/H = \sum_{k}\frac{p_k}{q_{k_1}^{e_{k_1}}\dots q_{k_i}^{e_{k_i}}` such that
     `q_{k_1},\dots,q_{k_i}` are algebraically independent factors of `H`  that do not
     generate the ideal `R`.
+
+    INPUT:
+    * ``F`` -- A symbolic rational function.
+
+    OUTPUT:
+
+    A list of tuples ``(G_i,H_i)``.
+
+    EXAMPLES::
+
+        sage: from sage_acsv.decomposition import compute_leinartas_decomposition
+        sage: x, y, z = SR.var('x y z')
+        sage: compute_leinartas_decomposition(1/(x*y*z*(x*y+z)))
+        [(1, x*y*z^2), (-1, x*y*z^2 + z^3)]
+        sage: compute_leinartas_decomposition(1/((x-1)*(x+1)))
+        [(-1, 2*x + 2), (1, 2*x - 2)]
+    """
+
+    G, H = F.numerator(), F.denominator()
+    vs = list(SR(F).variables())
+    R = PolynomialRing(QQ, vs)
+    G, H = R(G), R(H)
+    vs = [R(v) for v in vs]
+    return _leinartas_decomposition(R, G, H)
+
+
+def _leinartas_decomposition(R, G, H):
+    r"""Computes a Leinartas decomposition of the rational function `G/H`.
 
     INPUT:
     * ``R`` -- A ``PolynomialRing``.
@@ -212,17 +259,12 @@ def compute_leinartas_decomposition(R, G, H):
     OUTPUT:
 
     A list of tuples ``(G_i,H_i)`` where ``G_i, H_i`` are in ``R``.
-
-    EXAMPLES::
-
-        sage: from sage_acsv.decomposition import compute_leinartas_decomposition
-        sage: R.<x,y,z> = PolynomialRing(QQ, 3)
-        sage: compute_leinartas_decomposition(R, 1, (x*y*z*(x*y+z)))
-        [(1, x*y*z^2), (-1, x*y*z^2 + z^3)]
-        sage: R.<x> = PolynomialRing(QQ, 1)
-        sage: compute_leinartas_decomposition(R, 1, (x-1)*(x+1))
-        [(-1, 2*x + 2), (1, 2*x - 2)]
     """
+    if H.is_zero():
+        raise ZeroDivisionError("zero denominator")
+    if H.is_unit():
+        c = H.constant_coefficient()
+        return [(R(G * (R.base_ring().one()/c)), R.one())]
     if len(R.gens()) == 1:
         def iterate_sum(ex):
             # Check if the primary operator at this node is addition
@@ -240,9 +282,45 @@ def compute_leinartas_decomposition(R, G, H):
 
     return decomp
 
+def compute_cohomology_decomposition(F):
+    r"""Computes a cohomology decomposition of the rational function `F`.
 
-def compute_cohomology_decomposition(R, G, H):
-    r"""Computes a cohomology decomposition of the rational function `G/H`.
+    Given a a rational function `F = G/H`, a cohomology decomposition is a rational
+    function `G'/H'` over the same ring that is de Rham cohomologous to `G/H` and whose
+    denominator contains no repeated factor.
+
+    INPUT:
+    * ``F`` -- A symbolic fraction
+
+    OUTPUT:
+
+    A tuple ``(G',H')`` where ``G_i, H_i`` are polynomials ` and ``H'`` is square-free
+
+    EXAMPLES::
+
+        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
+        sage: x, y = SR.var('x y')
+        sage: compute_cohomology_decomposition(1/((x*y-1)*(x^2+y^2-1)^2))
+        (-4/3*(x*y - 1)*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
+
+    `G` can take on symbolic exponents.
+
+        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
+        sage: x, y, n = var('x y n')
+        sage: G, H = x^(-n-1)*y^(-n-1), (1-x-y)^2
+        sage: compute_cohomology_decomposition(G/((1-x-y)^2))
+        (-(n + 1)*x^(-n - 2)*y^(-n - 1), x + y - 1)
+    """
+    G, H = F.numerator(), F.denominator()
+    vs = list(SR(F).variables())
+    R = PolynomialRing(QQ, vs)
+    H = R(H)
+    vs = [R(v) for v in vs]
+    return _cohomology_decomposition(R, G, H)
+    
+
+def _cohomology_decomposition(R, G, H):
+    r"""Recursively computes a cohomology decomposition of the rational function `G/H`.
 
     Given a a rational function `G/H`, a cohomology decomposition is a rational
     function `G'/H'` over the same ring that is de Rham cohomologous to `G/H` and whose
@@ -255,14 +333,15 @@ def compute_cohomology_decomposition(R, G, H):
     OUTPUT:
 
     A tuple ``(G',H')`` where ``G_i, H_i`` are in ``R`` and ``H'`` is square-free
-
-    EXAMPLES::
-
-        sage: from sage_acsv.decomposition import compute_cohomology_decomposition
-        sage: R.<x,y> = PolynomialRing(QQ, 2)
-        sage: compute_cohomology_decomposition(R, 1, (x*y-1)*(x^2+y^2-1)^2)
-        (-4/3*x^2*y^2 + 4/3*x*y + 1/3, x^3*y + x*y^3 - x^2 - x*y - y^2 + 1)
     """
+    if not H:
+        raise ZeroDivisionError("zero denominator")
+    g = G.gcd(H)
+    G, H = (G/g).simplify(), H/g
+    H = R(H)
+    if H.is_unit() or all(e == 1 for _,e in H.factor()):
+        return G,H
+
     if len(H.factor()) == 0:
         return G, H
     G = SR(G)
@@ -287,11 +366,11 @@ def compute_cohomology_decomposition(R, G, H):
             for v in var_sets_n]
 
     # Get a Nullstellensatz certificate for Hs and dets.
-    if len(vs) == 1:
-        # Use xgcd() in univariate case
-        L = xgcd(Hs[0], dets[0])[1:]
-    else:
+    if hasattr(R.one(), "lift"):
         L = R.one().lift(R.ideal(Hs + dets))
+    else:
+        bezout = xgcd(Hs+dets)
+        L = [f/bezout[0] for f in bezout[1:]]
 
     # Do first iteration of decomposition.
     tmp_terms = []
@@ -334,8 +413,8 @@ def compute_cohomology_decomposition(R, G, H):
     # Now decompose each term
     for num, denom, mults in tmp_terms:
         denom = prod([denom[i] ** mults[i] for i in range(len(denom))])
-        decomp_terms.append(compute_cohomology_decomposition(R, num, R(denom)))
+        decomp_terms.append(_cohomology_decomposition(R, num, R(denom)))
 
     newH = lcm([H_ for _, H_ in decomp_terms])
-    newG = sum([G_ * SR(newH) / H_ for G_, H_ in decomp_terms]).simplify_full()
-    return newG, newH
+    newG = sum((g*(newH//R(h)) for g,h in decomp_terms), R.zero())
+    return newG, R(newH)

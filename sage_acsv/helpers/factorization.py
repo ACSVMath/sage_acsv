@@ -63,7 +63,10 @@ def is_transverse_at_point(H, vs, pt):
     Id = Ideal([H, *H.gradient()])
 
     # Convert to reverse graded ring in one additional variable and homogenize
-    z0 = SR.var('z0')
+    count = 0
+    while any(f'z{count}' == str(v) for v in vs):
+        count += 1
+    z0 = SR.var(f'z{count}')
     R_ordered, new_vars = PolynomialRing(QQbar, [z0] + vs, order='deglex').objgens()
     z0 = new_vars[0]
     Id = Id.change_ring(R_ordered)
@@ -110,6 +113,8 @@ def _compute_local_transverse_factorization_at_point(H, vs, pt, precision):
     H /= unit
     for _ in range(precision-1):
         H_tilde = H - prod(f**m for f, m in zip(factors, multiplicities))
+        if H_tilde == 0:
+            break
         new_terms = _compute_leading_homogeneous_terms(H_tilde).lift(Id_base)
         factors = [f + g/m for f, m, g in zip(factors, multiplicities, new_terms)]
 
@@ -144,6 +149,7 @@ def compute_transverse_factorization_at_point(H, vs, pt, precision=None):
         sage: compute_transverse_factorization_at_point(y^2-x^2-x^3-x^4, [x, y], [0, 0], 3)
         (-1, [3/8*x^3 + 1/2*x^2 + x - y, 3/8*x^3 + 1/2*x^2 + x + y], (1, 1))
     """
+    R = H.parent()
     factors = []
     extra_factors = []
     poly_factors = H.factor()
@@ -153,6 +159,7 @@ def compute_transverse_factorization_at_point(H, vs, pt, precision=None):
     factors = []
     multiplicities = []
     for factor, multiplicity in poly_factors:
+        factor = R(factor) # A bug with Sage version 10.2 causes this to fall into the wrong ring in the univariate case
         const = factor.coefficients()[-1]
         unit *= const**multiplicity
         factor /= const
@@ -194,8 +201,7 @@ def _find_parametrizing_order(factors, vs, r, cp):
 
     OUTPUT:
 
-    A list of factors of ``H`` that vanish at ``pt``, a list with their multiplicities, and a list
-    of all remaining factors.
+    A reordered list of variables ``vs``, their corresponding directions ``r``, and critical point ``cp``.
     """
     s = len(factors)
     d = len(vs)

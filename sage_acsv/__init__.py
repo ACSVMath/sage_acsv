@@ -1,5 +1,7 @@
 r"""A SageMath package for Analytic Combinatorics in Several Variables"""
 
+import sage.all  # initialize Sage's symbolic subsystem
+
 import importlib.metadata
 __version__ = importlib.metadata.version(__name__)
 

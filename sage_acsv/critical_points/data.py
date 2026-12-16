@@ -1,4 +1,13 @@
 from dataclasses import dataclass, field
+from enum import Enum
+
+class ContributingPointStrategy(Enum):
+    """Strategy for computing contributing points.
+    """
+
+    SMOOTH = "smooth"
+    HYPERPLANE = "hyperplane"
+    TRANSVERSE = "transverse"
 
 @dataclass(frozen=True)
 class CriticalPointSystem:

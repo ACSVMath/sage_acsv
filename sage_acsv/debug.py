@@ -23,7 +23,7 @@ class Timer:
         self._last_checkpoint = time.monotonic()
 
     def total(self, name):
-        if self.show_time and name:
+        if name:
             time_diff = time.monotonic() - self._time_created
             acsv_logger.info(
                 f"{bcolors.OKBLUE}Timer:{bcolors.ENDC}Total runtime "

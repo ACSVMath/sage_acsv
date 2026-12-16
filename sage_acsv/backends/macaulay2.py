@@ -2,15 +2,20 @@
 
 from sage.categories.homset import Hom
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
+from sage.rings.polynomial.term_order import TermOrder
 from sage.rings.rational_field import QQ
 
+from sage_acsv.data.exceptions import Macaulay2BackendError
 from sage_acsv.settings import ACSVSettings
 
 
 def _construct_m2_morphisms(ideal):
     R = ideal.gens()[0].parent()
     n = len(R.gens())
-    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)], order=R.term_order())
+    order = TermOrder("lex", 1) if n == 1 else R.term_order()
+    if not order.macaulay2_str():
+        order = TermOrder("degrevlex", R.ngens())
+    RM2 = PolynomialRing(QQ, n, [f"x{i}" for i in range(n)], order=order)
     vs = list(RM2.gens())
     mor = Hom(R, RM2)(vs)
     inv = mor.inverse()
@@ -60,6 +65,9 @@ def compute_groebner_basis(ideal):
         sage: compute_groebner_basis(id)
         [x - 4, y^2 - 4]
     """
+    R = ideal.gens()[0].parent()
+    if R.ngens() > 1 and not R.term_order().macaulay2_str():
+        raise Macaulay2BackendError(f"{R.term_order()} order unsupported by Macaulay2 backend.")
     mor, inv = _construct_m2_morphisms(ideal)
     ideal = ideal.apply_morphism(mor)
     m2 = ACSVSettings.get_macaulay2()

@@ -30,6 +30,7 @@ from sage_acsv.helpers.factorization import (
 from sage_acsv.helpers.utils import (
     _collapse_zero_part,
     _dict_to_variable_order,
+    _point_height,
     _prepare_symbolic_fraction,
     _rational_function_reduce,
 )
@@ -54,6 +55,7 @@ def compute_asymptotics_at_points(
     *,
     next_contributing_points=None,
     strategy=None,
+    return_used_points=False
 ):
     r"""Compute asymptotic contribution of points of a multivariate rational function `F=G/H`
     admitting a finite number of critical points. Currently, this function only supports
@@ -87,7 +89,7 @@ def compute_asymptotics_at_points(
         :meth:`.ACSVSettings.set_default_output_format`. The default behavior
         is asymptotic output.
     * ``next_contributing_points`` -- (Optional) A list of ``d``-tuples of algebraic numbers
-    * ``strategy`` -- A string or :class:`.PointsStrategy` value specifying the computation
+    * ``strategy`` -- (Optional) A string or :class:`.PointsStrategy` value specifying the computation
       strategy to use. Allowed values currently are
 
       - ``"transverse"``: The contributing points lie on one or more transversely intersecting
@@ -95,6 +97,8 @@ def compute_asymptotics_at_points(
       - ``"hyperplane"``: The contributing points lie on one or more transversely intersecting
         hyperplanes
       - ``"smooth"``: The contributing points lie on a smooth surface
+    * ``return_used_points`` -- (Optional) A boolean indicating whether to return the points used in the
+      computation of leading asymptotics. Default is ``False``.
 
     OUTPUT:
 
@@ -142,7 +146,7 @@ def compute_asymptotics_at_points(
         r = _dict_to_variable_order(F, r)
 
     contributing_points = [
-        _dict_to_variable_order(F, cp, None) if isinstance(cp, dict) else cp for cp in contributing_points
+        _dict_to_variable_order(F, cp) if isinstance(cp, dict) else cp for cp in contributing_points
     ]
 
     G, H, variable_map = _prepare_symbolic_fraction(F)
@@ -174,6 +178,7 @@ def compute_asymptotics_at_points(
         next_contributing_points,
         expansion_precision,
         output_format,
+        return_used_points,
         strategy
     )
 
@@ -186,6 +191,7 @@ def _compute_asymptotic_contributions_at_points(
     next_contributing_points,
     expansion_precision,
     output_format,
+    return_used_points=False,
     strategy=None
 ):
     r"""Internal function for computing asymptotic contribution of points of a multivariate rational
@@ -231,6 +237,9 @@ def _compute_asymptotic_contributions_at_points(
     A representation of the asymptotic contributions from the ``contributing_points``
     of the coefficient array of `F` along the specified direction.
     """
+    if expansion_precision not in ZZ or expansion_precision < 1:
+        raise ValueError("Expansion precision must be a positive integer")
+
     strategy = (
         PointsStrategy.TRANSVERSE
         if strategy is None
@@ -239,18 +248,18 @@ def _compute_asymptotic_contributions_at_points(
 
     match strategy:
         case PointsStrategy.SMOOTH:
-            return _compute_asymptotics_at_points_smooth(
+            res, used_points = _compute_asymptotics_at_points_smooth(
                 G, H,
                 vs,
                 r,
                 minimal_contributing_points,
                 expansion_precision,
                 output_format
-            )
+            ), minimal_contributing_points
         case PointsStrategy.HYPERPLANE:
             if next_contributing_points is None:
                 next_contributing_points = []
-            return _compute_asymptotics_at_points_hyperplane(
+            res, used_points = _compute_asymptotics_at_points_hyperplane(
                 G, H,
                 vs,
                 r,
@@ -260,14 +269,19 @@ def _compute_asymptotic_contributions_at_points(
                 output_format
             )
         case _:
-            return _compute_asymptotics_at_points_transverse(
+            res, used_points = _compute_asymptotics_at_points_transverse(
                 G, H,
                 vs,
                 r,
                 minimal_contributing_points,
                 expansion_precision,
                 output_format
-            )
+            ), minimal_contributing_points
+
+    if return_used_points:
+        return res, used_points
+
+    return res
 
 def _compute_asymptotics_at_points_transverse(
     G, H,
@@ -439,14 +453,6 @@ def _compute_transverse_terms(
             "These points will have expansion_precision set to 1."
         )
 
-    if all(
-        hyperplane and
-        data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE and
-        expansion_precision > sum(data.multiplicities) - d
-        for data in cps_data
-    ):
-        strip_error = True
-
     terms = []
     vanishing_terms = []
     error_degree = None
@@ -523,6 +529,8 @@ def _compute_transverse_terms(
             and data.local_precision > sum(multiplicities) - d
         ):
             tail = True
+        if hyperplane and data.strategy == LocalPointStrategy.HYPERPLANE_COMPLETE:
+            tail = degree is None or data.local_precision > degree
         term = Term(
             constant*expansion,
             (pi ** (s - d)).sqrt(),
@@ -538,15 +546,9 @@ def _compute_transverse_terms(
         if not tail:
             error_degree = max(error_degree, exponent - data.local_precision) # Note: max will always take a value over None
 
+    if hyperplane:
+        strip_error = all(t.tail for t in terms + vanishing_terms)
     return terms, vanishing_terms, error_degree, strip_error
-
-
-def _point_height(pt, r):
-    r"""Return `\prod_i |p_i|^{r_i}`, exactly in ``AA`` when the direction is rational."""
-    try:
-        return prod(AA(QQbar(c).abs()) ** QQ(ri) for c, ri in zip(pt, r))
-    except (TypeError, ValueError):
-        return prod(SR(abs(c)) ** ri for c, ri in zip(pt, r))
 
 
 def _group_points_by_height(points, r):
@@ -617,7 +619,9 @@ def _compute_asymptotics_at_points_hyperplane(
     OUTPUT:
 
     A representation of the asymptotic contributions from the ``contributing_points``
-    of the coefficient array of `F` along the specified direction.
+    of the coefficient array of `F` along the specified direction. Also returns points used
+    in the computation of leading asymptotics and error bounds. These points may not be minimal
+    (see below).
 
     If the exact residues at all points of the dominant height vanish, those points add
     nothing. In a generic direction the contributing points at all heights together carry
@@ -638,13 +642,13 @@ def _compute_asymptotics_at_points_hyperplane(
     terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
         G, H, vs, r, current_points, expansion_precision, hyperplane=True
     )
+    used_points = copy(current_points)
 
     lower_levels = _group_points_by_height(next_contributing_points, r)
     blocked_level = None # highest level where precise asymptotics cannot be computed
-    H_factors = None
+    H_factors_with_multiplicities = list(H.factor())
+    H_factors = [f for f, _ in H_factors_with_multiplicities]
     while not terms and vanishing_terms and lower_levels:
-        if H_factors is None:
-            H_factors = [f for f, _ in H.factor()]
         if not all(
             _is_generic_contributing_point(H_factors, vs, cp, r) for cp in lower_levels[0]
         ):
@@ -655,6 +659,7 @@ def _compute_asymptotics_at_points_hyperplane(
         terms, vanishing_terms, error_degree, strip_error = _compute_transverse_terms(
             G, H, vs, r, current_points, expansion_precision, hyperplane=True
         )
+        used_points.extend(current_points)
 
     if not terms and vanishing_terms:
         terms = vanishing_terms
@@ -681,13 +686,14 @@ def _compute_asymptotics_at_points_hyperplane(
         for next_cp in (cp for level in lower_levels for cp in level):
             subs_dict = {vs[i]: next_cp[i] for i in range(d)}
             height = prod([abs(vi)**ri for (vi, ri) in zip(next_cp, r)])
-            s = sum([f.subs(subs_dict) == 0 for f, _ in H.factor()])
-            multiplicities = [p for f, p in H.factor() if f.subs(subs_dict) == 0]
-            result = result + (((1 / abs(height)) ** n) * (n ** (QQ((-s - d) / 2 + sum(multiplicities))))).O()
+            multiplicities = [p for f,p in H_factors_with_multiplicities if f.subs(subs_dict) == 0]
+            s = len(multiplicities)
+            power = sum(multiplicities) - QQ(d+s)/2
+            result = result + (((1 / abs(height)) ** n) * (n ** power)).O()
 
     timer.checkpoint("Final Asymptotics")
 
-    return result
+    return result, used_points
 
 def _compute_asymptotics_at_points_smooth(
     G, H,

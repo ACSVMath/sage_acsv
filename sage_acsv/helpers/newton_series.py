@@ -3,7 +3,7 @@ from sage.matrix.constructor import matrix
 from sage.modules.free_module_element import vector
 
 def compute_newton_series(phi, variables, series_precision):
-    r"""Computes the series expansion of an implicitly defined function.
+    r"""Computes the series expansion of an implicitly defined function at a zero branch.
 
     The function `g(x)` for which a series expansion is computed is a simple root of the expression
 
@@ -26,8 +26,8 @@ def compute_newton_series(phi, variables, series_precision):
 
         sage: from sage_acsv.helpers import compute_newton_series
         sage: R.<x, T> = PolynomialRing(QQ, ['x', 'T'])
-        sage: compute_newton_series(x*T^2 - T + 1, [x, T], 7)
-        132*x^6 + 42*x^5 + 14*x^4 + 5*x^3 + 2*x^2 + x + 1
+        sage: compute_newton_series(x^2 - T^3*x + T^2 + T, [x, T], 10)
+        -5*x^9 - 5*x^8 - x^7 - 2*x^6 - x^4 - x^2
 
     """
 
@@ -35,7 +35,7 @@ def compute_newton_series(phi, variables, series_precision):
 
 
 def compute_newton_series_general(phis, variables, series_precision):
-    r"""Computes the series expansion of implicitly defined functions.
+    r"""Computes the series expansion of implicitly defined functions at a zero branch.
 
     The functions `g_1(x), ..., g_s(x)` for which a series expansion is computed is a simple root of the expression
 
@@ -58,8 +58,8 @@ def compute_newton_series_general(phis, variables, series_precision):
 
         sage: from sage_acsv.helpers import compute_newton_series_general
         sage: R.<x, T> = PolynomialRing(QQ, ['x', 'T'])
-        sage: compute_newton_series_general([x*T^2 - T + 1], [x, T], 7)[0]
-        132*x^6 + 42*x^5 + 14*x^4 + 5*x^3 + 2*x^2 + x + 1
+        sage: compute_newton_series_general([x^2 - T^3*x + T^2 + T], [x,T], 10)[0]
+        -5*x^9 - 5*x^8 - x^7 - 2*x^6 - x^4 - x^2
 
         sage: R.<x, Y, Z> = PolynomialRing(QQ, ['x', 'Y', 'Z'])
         sage: compute_newton_series_general([x^3 - Y - Z^2, x - Y - Z], [x, Y, Z], 7)

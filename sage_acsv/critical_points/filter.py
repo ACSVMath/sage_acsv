@@ -2,6 +2,8 @@
 from sage.matrix.constructor import matrix
 from sage.misc.misc_c import prod
 from sage.rings.qqbar import QQbar
+from sage.rings.rational_field import QQ
+from sage.rings.real_mpfi import RealIntervalField
 from sage.symbolic.ring import SR
 
 from sage_acsv.helpers import (
@@ -9,6 +11,7 @@ from sage_acsv.helpers import (
     is_contributing,
 )
 from sage_acsv.helpers.factorization import compute_transverse_factorization_at_point
+from sage_acsv.helpers.utils import _point_height
 
 def _filter_positive_real_minimal_contributing_point(solutions_by_dimension, H, vs, r):
     r"""Filters critical point solutions for a unique real positive minimal contributing point.
@@ -106,9 +109,12 @@ def _filter_contributing_points_by_height(points, H, vs, r):
 
     A list of contributing points of largest height, and a list of all other contributing points.
     """
-    Hs = [f for f, _ in H.factor()]
+    H_factored = list(H.factor())
+    Hs = [H.parent()(f) for f, _ in H_factored] # Sage 10.2 factoring bug
+    r_normalized = [ri/r[0] for ri in r]
+    irrational_r = any(ri not in QQ for ri in r_normalized)
     # Sort all critical points by height
-    cps_by_height = [(pt, prod([SR(abs(vi))**ri for (vi, ri) in zip(pt, r)])) for pt in points]
+    cps_by_height = [(pt, _point_height(pt, r_normalized)) for pt in points]
     cps_by_height.sort(key=lambda x: x[1])
 
     minimal_contributing_points = []
@@ -140,6 +146,12 @@ def _filter_contributing_points_by_height(points, H, vs, r):
             if contributing_height is None or h == contributing_height:
                 contributing_height = h
                 minimal_contributing_points.append(cp)
+            elif irrational_r and (RealIntervalField(2**10)(h - contributing_height)).contains_zero():
+                # If direction is irrational, we actually can't compare heights exactly
+                raise ACSVException(
+                    "The contributing points routine for hyperplanes is currently unsupported for irrational directions. " \
+                    "Use the standard routine if it is known to be combinatorial.", retry_with_new_strategy=True
+                )
             else:
                 next_contributing_points.append(cp)
 
